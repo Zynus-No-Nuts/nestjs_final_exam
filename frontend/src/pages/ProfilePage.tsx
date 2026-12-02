@@ -7,12 +7,19 @@ import type { Address, ApiEnvelope } from '../types';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '../utils/validation';
 
 export function ProfilePage() {
-  const { user, refreshProfile } = useAuth();
+  const { user, refreshProfile, logout } = useAuth();
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (user) {
+      setFullName(user.fullName);
+      setPhone(user.phone ?? '');
+    }
+  }, [user]);
 
   // Password Change
   const [currentPassword, setCurrentPassword] = useState('');
@@ -50,7 +57,7 @@ export function ProfilePage() {
     try {
       await apiClient.patch('/users/profile', {
         fullName,
-        ...(phone.trim() ? { phone: phone.trim() } : {}),
+        phone: phone.trim(),
       });
       await refreshProfile();
       setMessage('Đã lưu thông tin tài khoản!');
@@ -83,7 +90,7 @@ export function ProfilePage() {
       });
       setCurrentPassword('');
       setNewPassword('');
-      setMessage('Đổi mật khẩu thành công!');
+      await logout();
     } catch (err) {
       setError(getApiErrorMessage(err, 'Không thể đổi mật khẩu'));
     }
@@ -116,18 +123,24 @@ export function ProfilePage() {
   };
 
   const handleSetDefault = async (id: string) => {
+    setError('');
+    setMessage('');
     try {
       await apiClient.patch(`/users/addresses/${id}`, { isDefault: true });
       await loadAddresses();
+      setMessage('Đã đặt địa chỉ mặc định!');
     } catch (err) {
       setError(getApiErrorMessage(err));
     }
   };
 
   const handleDeleteAddress = async (id: string) => {
+    setError('');
+    setMessage('');
     try {
       await apiClient.delete(`/users/addresses/${id}`);
       await loadAddresses();
+      setMessage('Đã xóa địa chỉ nhận hàng!');
     } catch (err) {
       setError(getApiErrorMessage(err));
     }

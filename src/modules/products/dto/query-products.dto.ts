@@ -76,7 +76,7 @@ export class QueryProductsDto {
 
   @ApiPropertyOptional({ example: true, description: 'Filter only in-stock products (stock > 0)' })
   @IsOptional()
-  @Transform(({ value }) => parseOptionalBoolean(value))
+  @Transform(({ obj }) => parseOptionalBoolean((obj as Record<string, unknown>).inStock))
   @IsBoolean()
   inStock?: boolean;
 
@@ -85,7 +85,7 @@ export class QueryProductsDto {
     description: 'Include inactive products (default false)',
   })
   @IsOptional()
-  @Transform(({ value }) => parseOptionalBoolean(value))
+  @Transform(({ obj }) => parseOptionalBoolean((obj as Record<string, unknown>).includeInactive))
   @IsBoolean()
   includeInactive?: boolean;
 

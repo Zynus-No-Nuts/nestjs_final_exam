@@ -10,6 +10,7 @@ import {
   IsString,
   IsUrl,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   MinLength,
@@ -43,10 +44,11 @@ export class CreateProductDto {
   @MaxLength(4000)
   description?: string;
 
-  @ApiProperty({ example: 28990000, minimum: 0 })
+  @ApiProperty({ example: 28990000, minimum: 0, maximum: 9999999999.99 })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(9999999999.99)
   price: number;
 
   @ApiProperty({ example: 25, minimum: 0, default: 0 })

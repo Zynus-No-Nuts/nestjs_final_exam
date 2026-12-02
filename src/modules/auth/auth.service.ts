@@ -8,7 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { JwtPayload } from '../../common/interfaces/jwt-payload.interface.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -71,7 +71,7 @@ export class AuthService {
         email: normalizedEmail,
         password: passwordHash,
         fullName: generatedDisplayName,
-        phone: dto.phone?.trim(),
+        phone: dto.phone?.trim() || null,
         role: Role.CUSTOMER,
         cart: {
           create: {},
@@ -154,7 +154,8 @@ export class AuthService {
       throw new ForbiddenException('Access denied');
     }
 
-    const isTokenValid = await bcrypt.compare(refreshToken, user.refreshTokenHash);
+    const tokenDigest = this.digestRefreshToken(refreshToken);
+    const isTokenValid = await bcrypt.compare(tokenDigest, user.refreshTokenHash);
     if (!isTokenValid) {
       throw new ForbiddenException('Invalid refresh token');
     }
@@ -191,18 +192,29 @@ export class AuthService {
         secret: accessSecret,
         expiresIn: accessExpiresIn,
       }),
-      this.jwtService.signAsync(payload, {
-        secret: refreshSecret,
-        expiresIn: refreshExpiresIn,
-      }),
+      this.jwtService.signAsync(
+        { ...payload, jti: randomUUID() },
+        {
+          secret: refreshSecret,
+          expiresIn: refreshExpiresIn,
+        },
+      ),
     ]);
 
-    const refreshTokenHash = await bcrypt.hash(refreshToken, BCRYPT_SALT_ROUNDS);
+    // Pre-hash with SHA-256 (64 hex chars < bcrypt's 72-byte limit) so rotation is cryptographically distinct
+    const refreshTokenHash = await bcrypt.hash(
+      this.digestRefreshToken(refreshToken),
+      BCRYPT_SALT_ROUNDS,
+    );
     await this.prisma.user.update({
       where: { id: payload.sub },
       data: { refreshTokenHash },
     });
 
     return { accessToken, refreshToken };
+  }
+
+  private digestRefreshToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
   }
 }

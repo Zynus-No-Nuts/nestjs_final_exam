@@ -8,17 +8,10 @@ import {
 import { OrderStatus, PaymentMethod, PaymentStatus, Prisma, Role } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { PaymentsService } from '../payments/payments.service.js';
 import { CheckoutDto } from './dto/checkout.dto.js';
 import { QueryOrdersDto } from './dto/query-orders.dto.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
-
-const VALID_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  [OrderStatus.PENDING]: [OrderStatus.PAID, OrderStatus.CANCELLED],
-  [OrderStatus.PAID]: [OrderStatus.SHIPPING, OrderStatus.CANCELLED],
-  [OrderStatus.SHIPPING]: [OrderStatus.DELIVERED],
-  [OrderStatus.DELIVERED]: [],
-  [OrderStatus.CANCELLED]: [],
-};
 
 const ORDER_INCLUDE = {
   items: {
@@ -26,11 +19,33 @@ const ORDER_INCLUDE = {
   },
 } as const;
 
+function getAllowedNextStatuses(status: OrderStatus, paymentMethod: PaymentMethod): OrderStatus[] {
+  switch (status) {
+    case OrderStatus.PENDING:
+      return paymentMethod === PaymentMethod.COD
+        ? [OrderStatus.SHIPPING, OrderStatus.PAID, OrderStatus.CANCELLED]
+        : [OrderStatus.PAID, OrderStatus.CANCELLED];
+    case OrderStatus.PAID:
+      return [OrderStatus.SHIPPING, OrderStatus.CANCELLED];
+    case OrderStatus.SHIPPING:
+      return [OrderStatus.DELIVERED];
+    default:
+      return [];
+  }
+}
+
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly paymentsService: PaymentsService,
+  ) {}
 
   async checkout(userId: string, dto: CheckoutDto) {
+    const paymentMethod = dto.paymentMethod ?? PaymentMethod.MOCK;
+    // Validate requested payment method is actually configured
+    this.paymentsService.resolveStrategy(paymentMethod);
+
     const address = dto.addressId
       ? await this.prisma.address.findFirst({
           where: { id: dto.addressId, userId },
@@ -56,8 +71,6 @@ export class OrdersService {
       country: address.country,
       postalCode: address.postalCode,
     };
-
-    const paymentMethod = dto.paymentMethod ?? PaymentMethod.MOCK;
 
     return this.prisma.$transaction(async (tx) => {
       const cart = await tx.cart.findUnique({
@@ -174,7 +187,7 @@ export class OrdersService {
       include: {
         ...ORDER_INCLUDE,
         user: {
-          select: { id: true, email: true, fullName: true, phone: true },
+          select: { id: true, username: true, email: true, fullName: true, phone: true },
         },
       },
     });
@@ -214,11 +227,11 @@ export class OrdersService {
         );
       }
 
-      // Guard against concurrent double-cancellation / double-restock
+      // Match exact observed status to prevent TOCTOU race with concurrent payForOrder
       const transitioned = await tx.order.updateMany({
         where: {
           id: order.id,
-          status: { in: allowedFromStatuses },
+          status: order.status,
         },
         data: {
           status: OrderStatus.CANCELLED,
@@ -257,31 +270,49 @@ export class OrdersService {
 
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      select: { id: true, status: true, paymentStatus: true },
+      select: { id: true, status: true, paymentMethod: true, paymentStatus: true },
     });
 
     if (!order) {
       throw new NotFoundException('Order not found');
     }
 
-    const allowedNext = VALID_STATUS_TRANSITIONS[order.status];
+    const allowedNext = getAllowedNextStatuses(order.status, order.paymentMethod);
     if (!allowedNext.includes(dto.status)) {
       throw new BadRequestException(
         `Invalid status transition from "${order.status}" to "${dto.status}"`,
       );
     }
 
-    return this.prisma.order.update({
-      where: { id: order.id },
+    const shouldMarkPaid =
+      dto.status === OrderStatus.PAID ||
+      (dto.status === OrderStatus.DELIVERED &&
+        order.paymentMethod === PaymentMethod.COD &&
+        order.paymentStatus !== PaymentStatus.SUCCESS);
+
+    // Atomic conditional update to prevent TOCTOU race
+    const updated = await this.prisma.order.updateMany({
+      where: {
+        id: order.id,
+        status: order.status,
+      },
       data: {
         status: dto.status,
-        ...(dto.status === OrderStatus.PAID
+        ...(shouldMarkPaid
           ? {
               paymentStatus: PaymentStatus.SUCCESS,
               paidAt: new Date(),
             }
           : {}),
       },
+    });
+
+    if (updated.count === 0) {
+      throw new ConflictException('Order status changed concurrently');
+    }
+
+    return this.prisma.order.findUniqueOrThrow({
+      where: { id: order.id },
       include: ORDER_INCLUDE,
     });
   }

@@ -1,6 +1,7 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { OrderStatus, PaymentMethod, PaymentStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { PaymentsService } from '../payments/payments.service.js';
 import { OrdersService } from './orders.service.js';
 
 describe('OrdersService', () => {
@@ -23,6 +24,9 @@ describe('OrdersService', () => {
     address: { findFirst: ReturnType<typeof vi.fn> };
     $transaction: ReturnType<typeof vi.fn>;
   };
+  let paymentsService: {
+    resolveStrategy: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     txMock = {
@@ -42,7 +46,19 @@ describe('OrdersService', () => {
       $transaction: vi.fn((cb: (tx: typeof txMock) => Promise<unknown>) => cb(txMock)),
     };
 
-    service = new OrdersService(prisma as unknown as PrismaService);
+    paymentsService = {
+      resolveStrategy: vi.fn((method: PaymentMethod) => {
+        if (method !== PaymentMethod.MOCK && method !== PaymentMethod.COD) {
+          throw new BadRequestException(`Unsupported payment method: ${method}`);
+        }
+        return { method };
+      }),
+    };
+
+    service = new OrdersService(
+      prisma as unknown as PrismaService,
+      paymentsService as unknown as PaymentsService,
+    );
   });
 
   it('deducts stock, creates order, and clears cart inside a transaction', async () => {

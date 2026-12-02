@@ -29,6 +29,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const res = await apiClient.get<ApiEnvelope<Cart>>('/cart');
       setCart(res.data.data);
+    } catch {
+      // Ignore background cart fetch errors (e.g. expired session or offline server)
     } finally {
       setLoading(false);
     }

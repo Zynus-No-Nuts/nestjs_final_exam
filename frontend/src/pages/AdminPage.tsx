@@ -6,13 +6,20 @@ import { formatDate, formatVnd } from '../utils/format';
 
 type Tab = 'products' | 'categories' | 'orders';
 
-const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
-  PENDING: ['PAID', 'CANCELLED'],
-  PAID: ['SHIPPING', 'CANCELLED'],
-  SHIPPING: ['DELIVERED'],
-  DELIVERED: [],
-  CANCELLED: [],
-};
+function getNextStatuses(order: Order): OrderStatus[] {
+  switch (order.status) {
+    case 'PENDING':
+      return order.paymentMethod === 'COD'
+        ? ['SHIPPING', 'PAID', 'CANCELLED']
+        : ['PAID', 'CANCELLED'];
+    case 'PAID':
+      return ['SHIPPING', 'CANCELLED'];
+    case 'SHIPPING':
+      return ['DELIVERED'];
+    default:
+      return [];
+  }
+}
 
 export function AdminPage() {
   const [tab, setTab] = useState<Tab>('products');
@@ -44,13 +51,15 @@ export function AdminPage() {
       setCategories(catRes.data.data);
       setProducts(prodRes.data.data);
       setOrders(ordRes.data.data);
-      if (!prodForm.categoryId && catRes.data.data[0]) {
-        setProdForm((prev) => ({ ...prev, categoryId: catRes.data.data[0].id }));
-      }
+      const firstCategoryId = catRes.data.data[0]?.id ?? '';
+      setProdForm((prev) => {
+        const stillValid = catRes.data.data.some((c) => c.id === prev.categoryId);
+        return stillValid ? prev : { ...prev, categoryId: firstCategoryId };
+      });
     } catch (err) {
       setError(getApiErrorMessage(err, 'Không thể tải dữ liệu Admin'));
     }
-  }, [prodForm.categoryId]);
+  }, []);
 
   useEffect(() => {
     void loadAll();
@@ -118,6 +127,7 @@ export function AdminPage() {
 
   const handleAdjustStock = async (productId: string, delta: number) => {
     setError('');
+    setMessage('');
     try {
       await apiClient.patch(`/products/${productId}/stock`, { delta });
       await loadAll();
@@ -128,6 +138,7 @@ export function AdminPage() {
 
   const handleDeleteProduct = async (id: string) => {
     setError('');
+    setMessage('');
     try {
       await apiClient.delete(`/products/${id}`);
       setMessage('Đã xóa sản phẩm!');
@@ -158,7 +169,11 @@ export function AdminPage() {
             <button
               key={t}
               type="button"
-              onClick={() => setTab(t)}
+              onClick={() => {
+                setTab(t);
+                setError('');
+                setMessage('');
+              }}
               className={`rounded-lg px-4 py-1.5 text-sm font-medium transition ${
                 tab === t ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
               }`}
@@ -394,7 +409,12 @@ export function AdminPage() {
       {/* ORDERS TAB */}
       {tab === 'orders' && (
         <div className="space-y-3">
-          {orders.map((order) => (
+          {orders.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+              Chưa có đơn hàng nào trong hệ thống.
+            </div>
+          ) : (
+            orders.map((order) => (
             <div
               key={order.id}
               className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4"
@@ -413,7 +433,7 @@ export function AdminPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {NEXT_STATUSES[order.status].map((nextStatus) => (
+                {getNextStatuses(order).map((nextStatus) => (
                   <button
                     key={nextStatus}
                     type="button"
@@ -429,7 +449,8 @@ export function AdminPage() {
                 ))}
               </div>
             </div>
-          ))}
+          ))
+          )}
         </div>
       )}
     </div>

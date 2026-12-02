@@ -185,23 +185,44 @@ export class ProductsService {
       throw new BadRequestException('Provide either stock or delta (not both)');
     }
 
-    const product = await this.prisma.product.findUnique({
+    const exists = await this.prisma.product.findUnique({
       where: { id },
-      select: { id: true, stock: true },
+      select: { id: true },
     });
 
-    if (!product) {
+    if (!exists) {
       throw new NotFoundException('Product not found');
     }
 
-    const nextStock = dto.stock !== undefined ? dto.stock : product.stock + (dto.delta ?? 0);
-    if (nextStock < 0) {
+    if (dto.stock !== undefined) {
+      return this.prisma.product.update({
+        where: { id },
+        data: { stock: dto.stock },
+        include: PRODUCT_INCLUDE,
+      });
+    }
+
+    const delta = dto.delta ?? 0;
+    if (delta >= 0) {
+      return this.prisma.product.update({
+        where: { id },
+        data: { stock: { increment: delta } },
+        include: PRODUCT_INCLUDE,
+      });
+    }
+
+    const deduction = Math.abs(delta);
+    const updated = await this.prisma.product.updateMany({
+      where: { id, stock: { gte: deduction } },
+      data: { stock: { decrement: deduction } },
+    });
+
+    if (updated.count === 0) {
       throw new BadRequestException('Resulting stock cannot be negative');
     }
 
-    return this.prisma.product.update({
+    return this.prisma.product.findUniqueOrThrow({
       where: { id },
-      data: { stock: nextStock },
       include: PRODUCT_INCLUDE,
     });
   }

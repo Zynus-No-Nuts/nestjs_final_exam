@@ -61,6 +61,24 @@ export function CartPage() {
     }
   };
 
+  const handleRemove = async (productId: string) => {
+    setError('');
+    try {
+      await removeItem(productId);
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Không thể xóa sản phẩm khỏi giỏ hàng'));
+    }
+  };
+
+  const handleClearCart = async () => {
+    setError('');
+    try {
+      await clearCart();
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Không thể làm trống giỏ hàng'));
+    }
+  };
+
   const handleCheckout = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
@@ -71,13 +89,20 @@ export function CartPage() {
         paymentMethod,
         ...(note.trim() ? { note: note.trim() } : {}),
       });
-      await refreshCart();
-      navigate('/orders');
     } catch (err) {
       setError(getApiErrorMessage(err, 'Đặt hàng thất bại'));
+      setSubmitting(false);
+      return;
+    }
+
+    try {
+      await refreshCart();
+    } catch {
+      // Order was already placed; ignore non-fatal cart refresh error
     } finally {
       setSubmitting(false);
     }
+    navigate('/orders');
   };
 
   if (loading && !cart) {
@@ -110,7 +135,7 @@ export function CartPage() {
         </h1>
         <button
           type="button"
-          onClick={() => void clearCart()}
+          onClick={() => void handleClearCart()}
           className="text-xs font-medium text-rose-600 hover:underline"
         >
           Làm trống giỏ hàng
@@ -171,7 +196,7 @@ export function CartPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => void removeItem(item.productId)}
+                  onClick={() => void handleRemove(item.productId)}
                   title="Xóa khỏi giỏ"
                   className="rounded-xl p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                 >

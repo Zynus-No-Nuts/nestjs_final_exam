@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
@@ -46,7 +41,7 @@ export class UsersService {
       where: { id: userId },
       data: {
         ...(dto.fullName !== undefined ? { fullName: dto.fullName.trim() } : {}),
-        ...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
         ...(dto.avatarUrl !== undefined ? { avatarUrl: dto.avatarUrl } : {}),
       },
       select: USER_PROFILE_SELECT,
@@ -65,11 +60,11 @@ export class UsersService {
 
     const isCurrentValid = await bcrypt.compare(dto.currentPassword, user.password);
     if (!isCurrentValid) {
-      throw new UnauthorizedException('Current password is incorrect');
+      throw new BadRequestException('Mật khẩu hiện tại không chính xác');
     }
 
     if (dto.currentPassword === dto.newPassword) {
-      throw new BadRequestException('New password must be different from current password');
+      throw new BadRequestException('Mật khẩu mới phải khác mật khẩu hiện tại');
     }
 
     const newPasswordHash = await bcrypt.hash(dto.newPassword, 10);

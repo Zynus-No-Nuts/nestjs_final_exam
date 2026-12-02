@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -73,8 +74,12 @@ export class PaymentsService {
     const nextOrderStatus =
       paymentResult.status === PaymentStatus.SUCCESS ? OrderStatus.PAID : order.status;
 
-    const updatedOrder = await this.prisma.order.update({
-      where: { id: order.id },
+    // Atomic conditional update to prevent TOCTOU race with concurrent cancelOrder
+    const updated = await this.prisma.order.updateMany({
+      where: {
+        id: order.id,
+        status: OrderStatus.PENDING,
+      },
       data: {
         paymentMethod: method,
         paymentStatus: paymentResult.status,
@@ -82,6 +87,17 @@ export class PaymentsService {
         status: nextOrderStatus,
         ...(paymentResult.paidAt ? { paidAt: paymentResult.paidAt } : {}),
       },
+    });
+
+    if (updated.count === 0) {
+      if (paymentResult.status === PaymentStatus.SUCCESS) {
+        await strategy.refundPayment(paymentResult.transactionId, Number(order.totalAmount));
+      }
+      throw new ConflictException('Order status changed concurrently; payment was not applied');
+    }
+
+    const updatedOrder = await this.prisma.order.findUniqueOrThrow({
+      where: { id: order.id },
       include: {
         items: true,
       },

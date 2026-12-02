@@ -33,6 +33,11 @@ export function ProductDetailPage() {
 
   useEffect(() => {
     if (!id) return;
+    setProduct(null);
+    setActiveImage(0);
+    setQuantity(1);
+    setError('');
+    setAddedMsg('');
     setLoading(true);
     apiClient
       .get<ApiEnvelope<Product>>(`/products/${id}`)

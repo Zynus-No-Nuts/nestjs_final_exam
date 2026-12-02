@@ -70,10 +70,12 @@ apiClient.interceptors.response.use(
       const refreshToken = tokenStorage.getRefreshToken();
       if (!refreshToken) {
         tokenStorage.clear();
+        window.dispatchEvent(new Event('auth:expired'));
         return Promise.reject(error);
       }
 
       if (isRefreshing) {
+        originalRequest._retry = true;
         return new Promise<string>((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         }).then((newToken) => {

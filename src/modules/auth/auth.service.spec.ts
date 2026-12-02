@@ -1,8 +1,9 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { createHash } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthService } from './auth.service.js';
 
@@ -119,5 +120,22 @@ describe('AuthService', () => {
         password: 'wrongpassword',
       }),
     ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('rejects old >72-byte refresh token sharing the same prefix after rotation', async () => {
+    const sharedPrefix = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' + 'a'.repeat(60);
+    const oldToken = `${sharedPrefix}.old-signature-111`;
+    const newToken = `${sharedPrefix}.new-signature-222`;
+    const storedHash = await bcrypt.hash(createHash('sha256').update(newToken).digest('hex'), 4);
+
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      email: 'user@gmail.com',
+      role: Role.CUSTOMER,
+      isActive: true,
+      refreshTokenHash: storedHash,
+    });
+
+    await expect(authService.refreshTokens('user-1', oldToken)).rejects.toThrow(ForbiddenException);
   });
 });
