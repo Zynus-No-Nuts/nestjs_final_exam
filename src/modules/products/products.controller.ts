@@ -8,12 +8,16 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard.js';
+import { type AuthenticatedUser } from '../../common/interfaces/jwt-payload.interface.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { QueryProductsDto } from './dto/query-products.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
@@ -26,13 +30,18 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Get()
   @ResponseMessage('Products retrieved successfully')
   @ApiOperation({
     summary: 'List products with pagination, search, category/price filters, and sorting',
   })
-  findAll(@Query() query: QueryProductsDto) {
-    return this.productsService.findAll(query);
+  findAll(@Query() query: QueryProductsDto, @CurrentUser() user?: AuthenticatedUser | null) {
+    const effectiveQuery: QueryProductsDto = {
+      ...query,
+      includeInactive: user?.role === Role.ADMIN ? query.includeInactive : false,
+    };
+    return this.productsService.findAll(effectiveQuery);
   }
 
   @Public()

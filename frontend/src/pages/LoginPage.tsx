@@ -1,6 +1,6 @@
 import { ShoppingBag } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/client';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
@@ -9,6 +9,8 @@ import { MIN_PASSWORD_LENGTH, validatePassword, validateUsername } from '../util
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const fromPath = (location.state as { from?: string } | null)?.from;
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -34,7 +36,11 @@ export function LoginPage() {
     setLoading(true);
     try {
       const user = await login(username.trim(), password);
-      navigate(user.role === 'ADMIN' ? '/admin' : '/');
+      if (fromPath && fromPath !== '/login' && fromPath !== '/register') {
+        navigate(fromPath, { replace: true });
+      } else {
+        navigate(user.role === 'ADMIN' ? '/admin' : '/', { replace: true });
+      }
     } catch (err) {
       setError(getApiErrorMessage(err, 'Tên đăng nhập hoặc mật khẩu không chính xác'));
     } finally {
