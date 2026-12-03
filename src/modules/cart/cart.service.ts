@@ -19,7 +19,7 @@ export class CartService {
       select: { id: true, name: true, stock: true, isActive: true },
     });
 
-    if (!product || !product.isActive) {
+    if (!product?.isActive) {
       throw new NotFoundException('Product not found or is no longer available');
     }
 

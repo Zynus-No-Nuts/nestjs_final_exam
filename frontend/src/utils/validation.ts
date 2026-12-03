@@ -33,3 +33,14 @@ export function validatePassword(password: string, fieldLabel = 'Mật khẩu'):
   }
   return null;
 }
+
+export function validateLoginIdentifier(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return 'Vui lòng nhập tên đăng nhập hoặc email';
+  }
+  if (trimmed.includes('@')) {
+    return validateEmail(trimmed);
+  }
+  return validateUsername(trimmed);
+}

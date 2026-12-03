@@ -1,4 +1,12 @@
-import { PrismaClient, Role } from '@prisma/client';
+import {
+  DiscountType,
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  Prisma,
+  PrismaClient,
+  Role,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 try {
@@ -79,6 +87,92 @@ async function main() {
 
   console.log(`Users ready: admin=${admin.email}, customer=${customer.email}`);
 
+  // 1b. Seed 5 additional realistic Vietnamese customers
+  const extraCustomerSpecs = [
+    {
+      username: 'minhkhoi',
+      email: 'minhkhoi@gmail.com',
+      fullName: 'Trần Minh Khôi',
+      phone: '0903456789',
+      street: '45 Hai Bà Trưng',
+      ward: 'Phường Bến Nghé',
+      district: 'Quận 1',
+      city: 'TP. Hồ Chí Minh',
+    },
+    {
+      username: 'thaovy',
+      email: 'thaovy@gmail.com',
+      fullName: 'Lê Thảo Vy',
+      phone: '0912345678',
+      street: '88 Nguyễn Trãi',
+      ward: 'Phường Thượng Đình',
+      district: 'Quận Thanh Xuân',
+      city: 'Hà Nội',
+    },
+    {
+      username: 'quochuy',
+      email: 'quochuy@gmail.com',
+      fullName: 'Phạm Quốc Huy',
+      phone: '0987654321',
+      street: '120 Bạch Đằng',
+      ward: 'Phường Hải Châu 1',
+      district: 'Quận Hải Châu',
+      city: 'Đà Nẵng',
+    },
+    {
+      username: 'lananh',
+      email: 'lananh@gmail.com',
+      fullName: 'Nguyễn Lan Anh',
+      phone: '0938112233',
+      street: '220 Võ Văn Ngân',
+      ward: 'Phường Bình Thọ',
+      district: 'TP. Thủ Đức',
+      city: 'TP. Hồ Chí Minh',
+    },
+    {
+      username: 'ducmanh',
+      email: 'ducmanh@gmail.com',
+      fullName: 'Vũ Đức Mạnh',
+      phone: '0977554433',
+      street: '15 Trần Phú',
+      ward: 'Phường Điện Biên',
+      district: 'Quận Ba Đình',
+      city: 'Hà Nội',
+    },
+  ];
+
+  const extraCustomers = [];
+  for (const spec of extraCustomerSpecs) {
+    const u = await prisma.user.upsert({
+      where: { email: spec.email },
+      update: { fullName: spec.fullName, phone: spec.phone, isActive: true },
+      create: {
+        username: spec.username,
+        email: spec.email,
+        password: customerPasswordHash,
+        fullName: spec.fullName,
+        phone: spec.phone,
+        role: Role.CUSTOMER,
+        isActive: true,
+        addresses: {
+          create: {
+            recipientName: spec.fullName,
+            phone: spec.phone,
+            street: spec.street,
+            ward: spec.ward,
+            district: spec.district,
+            city: spec.city,
+            country: 'Vietnam',
+            isDefault: true,
+          },
+        },
+        cart: { create: {} },
+      },
+    });
+    extraCustomers.push(u);
+  }
+  const [minhkhoi, thaovy, quochuy, lananh, ducmanh] = extraCustomers;
+
   // 2. Seed parent & child Categories
   const electronics = await prisma.category.upsert({
     where: { slug: 'electronics' },
@@ -100,68 +194,89 @@ async function main() {
     },
   });
 
-  const [smartphones, laptops, audio, smartwatches, sneakers, apparel] = await Promise.all([
-    prisma.category.upsert({
-      where: { slug: 'smartphones' },
-      update: { name: 'Smartphones', parentId: electronics.id },
-      create: {
-        name: 'Smartphones',
-        slug: 'smartphones',
-        description: 'Flagship and mid-range smartphones',
-        parentId: electronics.id,
-      },
-    }),
-    prisma.category.upsert({
-      where: { slug: 'laptops' },
-      update: { name: 'Laptops', parentId: electronics.id },
-      create: {
-        name: 'Laptops',
-        slug: 'laptops',
-        description: 'Ultrabooks, workstations, and gaming laptops',
-        parentId: electronics.id,
-      },
-    }),
-    prisma.category.upsert({
-      where: { slug: 'audio' },
-      update: { name: 'Audio', parentId: electronics.id },
-      create: {
-        name: 'Audio',
-        slug: 'audio',
-        description: 'Wireless headphones, earbuds, and speakers',
-        parentId: electronics.id,
-      },
-    }),
-    prisma.category.upsert({
-      where: { slug: 'smartwatches' },
-      update: { name: 'Smartwatches', parentId: electronics.id },
-      create: {
-        name: 'Smartwatches',
-        slug: 'smartwatches',
-        description: 'Fitness trackers and flagship smartwatches',
-        parentId: electronics.id,
-      },
-    }),
-    prisma.category.upsert({
-      where: { slug: 'sneakers' },
-      update: { name: 'Sneakers', parentId: fashion.id },
-      create: {
-        name: 'Sneakers',
-        slug: 'sneakers',
-        description: 'Running shoes and everyday sneakers',
-        parentId: fashion.id,
-      },
-    }),
-    prisma.category.upsert({
-      where: { slug: 'apparel-bags' },
-      update: { name: 'Apparel & Bags', parentId: fashion.id },
-      create: {
-        name: 'Apparel & Bags',
-        slug: 'apparel-bags',
-        description: 'Everyday clothing, outerwear, and backpacks',
-        parentId: fashion.id,
-      },
-    }),
-  ]);
+  const [smartphones, laptops, audio, smartwatches, tablets, sneakers, apparel, gamingGear] =
+    await Promise.all([
+      prisma.category.upsert({
+        where: { slug: 'smartphones' },
+        update: { name: 'Smartphones', parentId: electronics.id },
+        create: {
+          name: 'Smartphones',
+          slug: 'smartphones',
+          description: 'Flagship and mid-range smartphones',
+          parentId: electronics.id,
+        },
+      }),
+      prisma.category.upsert({
+        where: { slug: 'laptops' },
+        update: { name: 'Laptops', parentId: electronics.id },
+        create: {
+          name: 'Laptops',
+          slug: 'laptops',
+          description: 'Ultrabooks, workstations, and gaming laptops',
+          parentId: electronics.id,
+        },
+      }),
+      prisma.category.upsert({
+        where: { slug: 'audio' },
+        update: { name: 'Audio', parentId: electronics.id },
+        create: {
+          name: 'Audio',
+          slug: 'audio',
+          description: 'Wireless headphones, earbuds, and speakers',
+          parentId: electronics.id,
+        },
+      }),
+      prisma.category.upsert({
+        where: { slug: 'smartwatches' },
+        update: { name: 'Smartwatches', parentId: electronics.id },
+        create: {
+          name: 'Smartwatches',
+          slug: 'smartwatches',
+          description: 'Fitness trackers and flagship smartwatches',
+          parentId: electronics.id,
+        },
+      }),
+      prisma.category.upsert({
+        where: { slug: 'tablets' },
+        update: { name: 'Tablets', parentId: electronics.id },
+        create: {
+          name: 'Tablets',
+          slug: 'tablets',
+          description: 'iPad and Android tablets for work & creativity',
+          parentId: electronics.id,
+        },
+      }),
+      prisma.category.upsert({
+        where: { slug: 'sneakers' },
+        update: { name: 'Sneakers', parentId: fashion.id },
+        create: {
+          name: 'Sneakers',
+          slug: 'sneakers',
+          description: 'Running shoes and everyday sneakers',
+          parentId: fashion.id,
+        },
+      }),
+      prisma.category.upsert({
+        where: { slug: 'apparel-bags' },
+        update: { name: 'Apparel & Bags', parentId: fashion.id },
+        create: {
+          name: 'Apparel & Bags',
+          slug: 'apparel-bags',
+          description: 'Everyday clothing, outerwear, and backpacks',
+          parentId: fashion.id,
+        },
+      }),
+      prisma.category.upsert({
+        where: { slug: 'gaming-gear' },
+        update: { name: 'Gaming & Keyboards', parentId: electronics.id },
+        create: {
+          name: 'Gaming & Keyboards',
+          slug: 'gaming-gear',
+          description: 'Mechanical keyboards, ergonomic mice, and desk accessories',
+          parentId: electronics.id,
+        },
+      }),
+    ]);
 
   // 3. Seed 21 sample Products with real product imagery
   const sampleProducts = [
@@ -433,6 +548,67 @@ async function main() {
       ],
       categoryId: apparel.id,
     },
+    // --- 5 New Flagship Products (with 4 low-stock items for Admin inventory alerts) ---
+    {
+      name: 'iPad Pro 11 M4 Wi-Fi 256GB',
+      slug: 'ipad-pro-11-m4-wifi-256gb',
+      sku: 'SKU-IPAD-M4-256',
+      description: 'Màn hình Ultra Retina XDR OLED hai lớp siêu mỏng, chip Apple M4 mạnh mẽ.',
+      price: '27990000.00',
+      stock: 4,
+      images: [
+        'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=800&q=80',
+      ],
+      categoryId: tablets.id,
+    },
+    {
+      name: 'Apple Watch Ultra 2 Titanium 49mm',
+      slug: 'apple-watch-ultra-2-titanium-49mm',
+      sku: 'SKU-AWU2-49',
+      description: 'Vỏ Titanium chuẩn hàng không, GPS băng tần kép chính xác, pin lên đến 72 giờ.',
+      price: '21990000.00',
+      stock: 3,
+      images: [
+        'https://images.unsplash.com/photo-1579586337278-3befd40fd17a?auto=format&fit=crop&w=800&q=80',
+      ],
+      categoryId: smartwatches.id,
+    },
+    {
+      name: 'Apple AirPods Max (USB-C) Midnight',
+      slug: 'apple-airpods-max-usb-c-midnight',
+      sku: 'SKU-APM-USBC',
+      description: 'Tai nghe chụp tai cao cấp, âm thanh không gian cá nhân hóa, chống ồn chủ động.',
+      price: '13490000.00',
+      stock: 2,
+      images: [
+        'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80',
+      ],
+      categoryId: audio.id,
+    },
+    {
+      name: 'Keychron Q1 Pro Wireless Mechanical Keyboard',
+      slug: 'keychron-q1-pro-wireless-mechanical-keyboard',
+      sku: 'SKU-KEY-Q1PRO',
+      description: 'Bàn phím cơ nhôm CNC nguyên khối, hỗ trợ QMK/VIA, Bluetooth 5.1 và Hot-swap.',
+      price: '4590000.00',
+      stock: 5,
+      images: [
+        'https://images.unsplash.com/photo-1595225476474-87563907a212?auto=format&fit=crop&w=800&q=80',
+      ],
+      categoryId: gamingGear.id,
+    },
+    {
+      name: 'Logitech MX Master 3S Silent Wireless Mouse',
+      slug: 'logitech-mx-master-3s-silent-wireless-mouse',
+      sku: 'SKU-LOGI-MX3S',
+      description: 'Cảm biến 8000 DPI hoạt động trên mặt kính, con lăn điện từ MagSpeed siêu êm.',
+      price: '2490000.00',
+      stock: 28,
+      images: [
+        'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=800&q=80',
+      ],
+      categoryId: gamingGear.id,
+    },
   ];
 
   for (const product of sampleProducts) {
@@ -452,6 +628,597 @@ async function main() {
   }
 
   console.log(`Seeded ${sampleProducts.length} sample products across 8 categories.`);
+
+  // 4. Seed 5 sample Coupons (Vouchers)
+  const sampleCoupons = [
+    {
+      code: 'WELCOME10',
+      discountType: DiscountType.PERCENT,
+      discountValue: '10.00',
+      minOrderAmount: '1000000.00',
+      maxDiscount: '3000000.00',
+      usageLimit: 500,
+      usedCount: 24,
+      isActive: true,
+    },
+    {
+      code: 'FLASH500K',
+      discountType: DiscountType.FIXED,
+      discountValue: '500000.00',
+      minOrderAmount: '5000000.00',
+      maxDiscount: null,
+      usageLimit: 100,
+      usedCount: 15,
+      isActive: true,
+    },
+    {
+      code: 'VIP15',
+      discountType: DiscountType.PERCENT,
+      discountValue: '15.00',
+      minOrderAmount: '10000000.00',
+      maxDiscount: '5000000.00',
+      usageLimit: 50,
+      usedCount: 8,
+      isActive: true,
+    },
+    {
+      code: 'FREESHIP100K',
+      discountType: DiscountType.FIXED,
+      discountValue: '100000.00',
+      minOrderAmount: '500000.00',
+      maxDiscount: null,
+      usageLimit: 1000,
+      usedCount: 42,
+      isActive: true,
+    },
+    {
+      code: 'TECH2026',
+      discountType: DiscountType.PERCENT,
+      discountValue: '8.00',
+      minOrderAmount: '3000000.00',
+      maxDiscount: '2000000.00',
+      usageLimit: 200,
+      usedCount: 11,
+      isActive: true,
+    },
+  ];
+
+  for (const coupon of sampleCoupons) {
+    await prisma.coupon.upsert({
+      where: { code: coupon.code },
+      update: {
+        discountType: coupon.discountType,
+        discountValue: coupon.discountValue,
+        minOrderAmount: coupon.minOrderAmount,
+        maxDiscount: coupon.maxDiscount,
+        usageLimit: coupon.usageLimit,
+        isActive: coupon.isActive,
+      },
+      create: coupon,
+    });
+  }
+
+  // 5. Seed 14 realistic Orders across the last 25 days (populates Admin Dashboard KPIs & Charts!)
+  const allProducts = await prisma.product.findMany();
+  const bySku = new Map(allProducts.map((p) => [p.sku, p]));
+  const daysAgo = (d: number) => new Date(Date.now() - d * 24 * 60 * 60 * 1000);
+
+  const sampleOrders: Array<{
+    orderNumber: string;
+    user: { id: string; fullName: string; phone: string | null };
+    status: OrderStatus;
+    paymentMethod: PaymentMethod;
+    paymentStatus: PaymentStatus;
+    couponCode?: string;
+    discountAmount?: number;
+    daysBack: number;
+    items: Array<{ sku: string; qty: number }>;
+  }> = [
+    {
+      orderNumber: 'ORD-SEED-001',
+      user: customer,
+      status: OrderStatus.DELIVERED,
+      paymentMethod: PaymentMethod.MOCK,
+      paymentStatus: PaymentStatus.SUCCESS,
+      couponCode: 'WELCOME10',
+      discountAmount: 2899000,
+      daysBack: 24,
+      items: [{ sku: 'SKU-IP16P-256', qty: 1 }],
+    },
+    {
+      orderNumber: 'ORD-SEED-002',
+      user: minhkhoi,
+      status: OrderStatus.DELIVERED,
+      paymentMethod: PaymentMethod.MOCK,
+      paymentStatus: PaymentStatus.SUCCESS,
+      couponCode: 'VIP15',
+      discountAmount: 5000000,
+      daysBack: 21,
+      items: [
+        { sku: 'SKU-MBP14-M4P', qty: 1 },
+        { sku: 'SKU-LOGI-MX3S', qty: 1 },
+      ],
+    },
+    {
+      orderNumber: 'ORD-SEED-003',
+      user: thaovy,
+      status: OrderStatus.DELIVERED,
+      paymentMethod: PaymentMethod.COD,
+      paymentStatus: PaymentStatus.SUCCESS,
+      daysBack: 18,
+      items: [
+        { sku: 'SKU-SONY-XM5', qty: 1 },
+        { sku: 'SKU-NIKE-PEG41', qty: 1 },
+      ],
+    },
+    {
+      orderNumber: 'ORD-SEED-004',
+      user: quochuy,
+      status: OrderStatus.DELIVERED,
+      paymentMethod: PaymentMethod.MOCK,
+      paymentStatus: PaymentStatus.SUCCESS,
+      couponCode: 'FLASH500K',
+      discountAmount: 500000,
+      daysBack: 15,
+      items: [{ sku: 'SKU-SGS25U-256', qty: 1 }],
+    },
+    {
+      orderNumber: 'ORD-SEED-005',
+      user: lananh,
+      status: OrderStatus.DELIVERED,
+      paymentMethod: PaymentMethod.MOCK,
+      paymentStatus: PaymentStatus.SUCCESS,
+      daysBack: 12,
+      items: [
+        { sku: 'SKU-IPAD-M4-256', qty: 1 },
+        { sku: 'SKU-APP2-USBC', qty: 1 },
+      ],
+    },
+    {
+      orderNumber: 'ORD-SEED-006',
+      user: ducmanh,
+      status: OrderStatus.DELIVERED,
+      paymentMethod: PaymentMethod.COD,
+      paymentStatus: PaymentStatus.SUCCESS,
+      daysBack: 9,
+      items: [
+        { sku: 'SKU-KEY-Q1PRO', qty: 1 },
+        { sku: 'SKU-LOGI-MX3S', qty: 1 },
+      ],
+    },
+    {
+      orderNumber: 'ORD-SEED-007',
+      user: minhkhoi,
+      status: OrderStatus.DELIVERED,
+      paymentMethod: PaymentMethod.MOCK,
+      paymentStatus: PaymentStatus.SUCCESS,
+      couponCode: 'TECH2026',
+      discountAmount: 2000000,
+      daysBack: 6,
+      items: [{ sku: 'SKU-ROG-G14', qty: 1 }],
+    },
+    {
+      orderNumber: 'ORD-SEED-008',
+      user: thaovy,
+      status: OrderStatus.SHIPPING,
+      paymentMethod: PaymentMethod.MOCK,
+      paymentStatus: PaymentStatus.SUCCESS,
+      daysBack: 4,
+      items: [{ sku: 'SKU-AWS10-46', qty: 1 }],
+    },
+    {
+      orderNumber: 'ORD-SEED-009',
+      user: customer,
+      status: OrderStatus.SHIPPING,
+      paymentMethod: PaymentMethod.COD,
+      paymentStatus: PaymentStatus.PENDING,
+      daysBack: 3,
+      items: [
+        { sku: 'SKU-ADI-UBL', qty: 1 },
+        { sku: 'SKU-APP-HOOD01', qty: 2 },
+      ],
+    },
+    {
+      orderNumber: 'ORD-SEED-010',
+      user: quochuy,
+      status: OrderStatus.PAID,
+      paymentMethod: PaymentMethod.MOCK,
+      paymentStatus: PaymentStatus.SUCCESS,
+      couponCode: 'WELCOME10',
+      discountAmount: 2199000,
+      daysBack: 2,
+      items: [{ sku: 'SKU-AWU2-49', qty: 1 }],
+    },
+    {
+      orderNumber: 'ORD-SEED-011',
+      user: lananh,
+      status: OrderStatus.PAID,
+      paymentMethod: PaymentMethod.MOCK,
+      paymentStatus: PaymentStatus.SUCCESS,
+      daysBack: 1,
+      items: [{ sku: 'SKU-APM-USBC', qty: 1 }],
+    },
+    {
+      orderNumber: 'ORD-SEED-012',
+      user: ducmanh,
+      status: OrderStatus.PENDING,
+      paymentMethod: PaymentMethod.COD,
+      paymentStatus: PaymentStatus.PENDING,
+      daysBack: 1,
+      items: [{ sku: 'SKU-IP16-128', qty: 1 }],
+    },
+    {
+      orderNumber: 'ORD-SEED-013',
+      user: customer,
+      status: OrderStatus.PENDING,
+      paymentMethod: PaymentMethod.MOCK,
+      paymentStatus: PaymentStatus.PENDING,
+      daysBack: 0,
+      items: [{ sku: 'SKU-JBL-CHG5', qty: 1 }],
+    },
+    {
+      orderNumber: 'ORD-SEED-014',
+      user: minhkhoi,
+      status: OrderStatus.CANCELLED,
+      paymentMethod: PaymentMethod.MOCK,
+      paymentStatus: PaymentStatus.REFUNDED,
+      daysBack: 7,
+      items: [{ sku: 'SKU-NB-574', qty: 1 }],
+    },
+  ];
+
+  for (const ord of sampleOrders) {
+    const exists = await prisma.order.findUnique({ where: { orderNumber: ord.orderNumber } });
+    if (exists) continue;
+
+    const createdAt = daysAgo(ord.daysBack);
+    const itemsCreate = ord.items
+      .map((it) => {
+        const p = bySku.get(it.sku);
+        if (!p) return null;
+        const unit = new Prisma.Decimal(p.price);
+        return {
+          productId: p.id,
+          productName: p.name,
+          productSku: p.sku,
+          unitPrice: unit,
+          quantity: it.qty,
+          subtotal: unit.mul(it.qty),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    if (itemsCreate.length === 0) continue;
+
+    const gross = itemsCreate.reduce((acc, it) => acc.add(it.subtotal), new Prisma.Decimal(0));
+    const discount = new Prisma.Decimal(ord.discountAmount ?? 0);
+    const finalTotal = gross.sub(discount);
+
+    await prisma.order.create({
+      data: {
+        orderNumber: ord.orderNumber,
+        userId: ord.user.id,
+        shippingAddress: {
+          recipientName: ord.user.fullName,
+          phone: ord.user.phone ?? '0901234567',
+          street: '123 Lê Lợi',
+          district: 'Quận 1',
+          city: 'TP. Hồ Chí Minh',
+          country: 'Vietnam',
+        },
+        status: ord.status,
+        paymentMethod: ord.paymentMethod,
+        paymentStatus: ord.paymentStatus,
+        paymentTransactionId:
+          ord.paymentStatus === PaymentStatus.SUCCESS ? `SEED-TX-${ord.orderNumber}` : null,
+        couponCode: ord.couponCode ?? null,
+        discountAmount: discount,
+        totalAmount: finalTotal,
+        paidAt: ord.paymentStatus === PaymentStatus.SUCCESS ? createdAt : null,
+        cancelledAt: ord.status === OrderStatus.CANCELLED ? createdAt : null,
+        createdAt,
+        items: { create: itemsCreate },
+      },
+    });
+  }
+
+  // 6. Seed 22 realistic Vietnamese Reviews & Comments across flagship products
+  const reviewSpecs: Array<{
+    sku: string;
+    user: { id: string };
+    rating: number;
+    comment: string;
+    isVerified: boolean;
+  }> = [
+    {
+      sku: 'SKU-IP16P-256',
+      user: customer,
+      rating: 5,
+      comment:
+        'Máy nguyên seal chính hãng VN/A, giao cực nhanh trong 2 tiếng. Khung Titan cầm rất sang!',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-IP16P-256',
+      user: minhkhoi,
+      rating: 5,
+      comment: 'Camera 48MP chụp đêm quá đỉnh, nút Camera Control tiện hơn tưởng tượng nhiều.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-IP16P-256',
+      user: thaovy,
+      rating: 4,
+      comment:
+        'Máy mượt, pin tốt, đóng gói cẩn thận. Trừ nhẹ 1 sao vì màu Titan Sa Mạc hơi nhanh hết hàng.',
+      isVerified: false,
+    },
+    {
+      sku: 'SKU-MBP14-M4P',
+      user: minhkhoi,
+      rating: 5,
+      comment:
+        'Hiệu năng M4 Pro build code Docker + Android Studio êm ru không nghe tiếng quạt, màn XDR quá đẹp!',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-MBP14-M4P',
+      user: quochuy,
+      rating: 5,
+      comment: 'Áp mã VIP15 tiết kiệm được 5 triệu, máy chính hãng nguyên seal, cực kỳ hài lòng.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-SONY-XM5',
+      user: thaovy,
+      rating: 5,
+      comment: 'Chống ồn chủ động xuất sắc, ngồi quán cà phê đông người đeo vào yên tĩnh hẳn.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-SONY-XM5',
+      user: lananh,
+      rating: 4,
+      comment: 'Chất âm ấm, đeo êm tai không bị đau vành tai. Hộp đựng hơi to nhưng rất chắc chắn.',
+      isVerified: false,
+    },
+    {
+      sku: 'SKU-SGS25U-256',
+      user: quochuy,
+      rating: 5,
+      comment: 'Màn hình chống chói ngoài nắng quá tuyệt vời, bút S-Pen ghi chú họp rất tiện lợi.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-SGS25U-256',
+      user: ducmanh,
+      rating: 5,
+      comment: 'Zoom 100x chụp concert rõ nét, pin dùng thoải mái trọn ngày.',
+      isVerified: false,
+    },
+    {
+      sku: 'SKU-IPAD-M4-256',
+      user: lananh,
+      rating: 5,
+      comment:
+        'Siêu mỏng nhẹ, màn hình OLED 2 lớp hiển thị màu đen sâu hút mắt, vẽ Procreate cực mượt.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-APP2-USBC',
+      user: lananh,
+      rating: 5,
+      comment:
+        'Kết nối tức thì với iPhone và iPad, chế độ Xuyên Âm tự nhiên như không đeo tai nghe.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-KEY-Q1PRO',
+      user: ducmanh,
+      rating: 5,
+      comment: 'Vỏ nhôm CNC đầm tay, gõ âm trầm nghe rất đã, kết nối Bluetooth 3 thiết bị ổn định.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-LOGI-MX3S',
+      user: ducmanh,
+      rating: 5,
+      comment:
+        'Click siêu êm gần như không tiếng động, con lăn ngang làm Excel và code cực kỳ sướng.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-LOGI-MX3S',
+      user: minhkhoi,
+      rating: 5,
+      comment: 'Chuột văn phòng tốt nhất từng dùng, pin sạc 1 lần dùng cả tháng.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-NIKE-PEG41',
+      user: thaovy,
+      rating: 5,
+      comment: 'Đệm ReactX rất êm và đàn hồi, chạy 10km không bị đau gót chân.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-ROG-G14',
+      user: minhkhoi,
+      rating: 5,
+      comment:
+        'Màn 3K OLED 120Hz đẹp mê ly, RTX 4070 chiến game AAA mượt mà mà máy vẫn gọn nhẹ 1.5kg.',
+      isVerified: true,
+    },
+    {
+      sku: 'SKU-AWS10-46',
+      user: thaovy,
+      rating: 4,
+      comment: 'Mỏng nhẹ hơn đời cũ rõ rệt, màn hình sáng đẹp dễ xem khi chạy bộ ngoài trời.',
+      isVerified: false,
+    },
+    {
+      sku: 'SKU-AWU2-49',
+      user: quochuy,
+      rating: 5,
+      comment: 'Pin trâu 3 ngày, thiết kế hầm hố cực ngầu, đeo đi bơi và leo núi rất yên tâm.',
+      isVerified: true,
+    },
+  ];
+
+  for (const rev of reviewSpecs) {
+    const prod = bySku.get(rev.sku);
+    if (!prod) continue;
+    await prisma.review.upsert({
+      where: { userId_productId: { userId: rev.user.id, productId: prod.id } },
+      update: { rating: rev.rating, comment: rev.comment, isVerified: rev.isVerified },
+      create: {
+        userId: rev.user.id,
+        productId: prod.id,
+        rating: rev.rating,
+        comment: rev.comment,
+        isVerified: rev.isVerified,
+      },
+    });
+  }
+
+  // Ensure EVERY product in DB has at least 5 reviews with a guaranteed mix of good (4-5★), neutral (3★), and bad (1-2★)
+  const reviewerPool = [customer, minhkhoi, thaovy, quochuy, lananh, ducmanh];
+  const handcraftedKeys = new Set(
+    reviewSpecs
+      .map((rev) => {
+        const prod = bySku.get(rev.sku);
+        return prod ? `${rev.user.id}:${prod.id}` : null;
+      })
+      .filter((k): k is string => k !== null),
+  );
+
+  const templatesByRating: Record<
+    number,
+    Array<{ isVerified: boolean; buildComment: (name: string) => string }>
+  > = {
+    5: [
+      {
+        isVerified: true,
+        buildComment: (name) =>
+          `${name} chính hãng nguyên seal, chất lượng hoàn thiện rất tốt, giao hàng nhanh đúng hẹn.`,
+      },
+      {
+        isVerified: true,
+        buildComment: (name) =>
+          `Rất hài lòng với ${name}, dùng mượt và ổn định, áp thêm mã giảm giá ở ShopNest quá hời.`,
+      },
+    ],
+    4: [
+      {
+        isVerified: true,
+        buildComment: (name) =>
+          `Dùng ${name} khá hài lòng, đúng mô tả của shop. Trừ 1 sao vì hộp vận chuyển hơi móp nhẹ ở góc.`,
+      },
+      {
+        isVerified: false,
+        buildComment: (name) =>
+          `${name} đẹp và chắc chắn, trải nghiệm tốt trong tầm giá, chỉ mong giao nhanh hơn một chút.`,
+      },
+    ],
+    3: [
+      {
+        isVerified: true,
+        buildComment: (name) =>
+          `${name} dùng tạm ổn trong tầm giá nhưng chưa quá nổi bật như kỳ vọng, giao hàng hơi lâu.`,
+      },
+    ],
+    2: [
+      {
+        isVerified: true,
+        buildComment: (name) =>
+          `Hơi thất vọng với ${name}: trải nghiệm thực tế chưa xứng với giá tiền và phản hồi hỗ trợ hơi chậm.`,
+      },
+    ],
+    1: [
+      {
+        isVerified: false,
+        buildComment: (name) =>
+          `Không hài lòng lắm khi đặt ${name}, đợi giao khá lâu mà đóng gói sơ sài, mong shop cải thiện.`,
+      },
+    ],
+  };
+
+  // Balanced rating mixes: every single product has good (5★, 4★), neutral (3★), and bad (1★/2★)
+  // Ordered with bad & neutral first so handcrafted 5★/4★ reviews never skip the bad/neutral slots
+  const ratingProfiles: number[][] = [
+    [2, 3, 5, 4, 5],
+    [1, 3, 4, 5, 4],
+    [1, 2, 3, 5, 5],
+    [2, 3, 4, 5, 2],
+  ];
+
+  const allDbProducts = await prisma.product.findMany({
+    select: { id: true, name: true, sku: true },
+    orderBy: { createdAt: 'asc' },
+  });
+
+  let totalUpsertedReviews = reviewSpecs.length;
+  for (let pIdx = 0; pIdx < allDbProducts.length; pIdx++) {
+    const prod = allDbProducts[pIdx];
+    const profile = ratingProfiles[pIdx % ratingProfiles.length];
+    const handcraftedCount = reviewerPool.filter((u) =>
+      handcraftedKeys.has(`${u.id}:${prod.id}`),
+    ).length;
+    const rotatedUsers = reviewerPool.map(
+      (_, idx) => reviewerPool[(pIdx + idx) % reviewerPool.length],
+    );
+    const availableUsers = rotatedUsers.filter((u) => !handcraftedKeys.has(`${u.id}:${prod.id}`));
+    const needed = Math.max(2, 5 - handcraftedCount);
+    const targetUsers = availableUsers.slice(0, needed);
+
+    const batch: Array<Promise<unknown>> = [];
+    for (let i = 0; i < targetUsers.length; i++) {
+      const user = targetUsers[i];
+      const rating = profile[i % profile.length];
+      const candidates = templatesByRating[rating];
+      const tpl = candidates[(pIdx + i) % candidates.length];
+      const daysAgo = ((pIdx * 3 + i * 5) % 28) + 1;
+      const createdAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000);
+
+      batch.push(
+        prisma.review.upsert({
+          where: { userId_productId: { userId: user.id, productId: prod.id } },
+          update: {
+            rating,
+            comment: tpl.buildComment(prod.name),
+            isVerified: tpl.isVerified,
+          },
+          create: {
+            userId: user.id,
+            productId: prod.id,
+            rating,
+            comment: tpl.buildComment(prod.name),
+            isVerified: tpl.isVerified,
+            createdAt,
+          },
+        }),
+      );
+      totalUpsertedReviews++;
+    }
+    if (batch.length > 0) {
+      await Promise.all(batch);
+    }
+  }
+
+  // 7. Seed Wishlist items for default customer
+  for (const sku of ['SKU-IP16P-256', 'SKU-MBP14-M4P', 'SKU-KEY-Q1PRO', 'SKU-APM-USBC']) {
+    const prod = bySku.get(sku);
+    if (!prod) continue;
+    await prisma.wishlistItem.upsert({
+      where: { userId_productId: { userId: customer.id, productId: prod.id } },
+      update: {},
+      create: { userId: customer.id, productId: prod.id },
+    });
+  }
+
+  console.log(
+    `Seeded complete dataset: 7 users, 10 categories, ${sampleProducts.length} products, ${sampleCoupons.length} coupons, ${sampleOrders.length} orders, ${totalUpsertedReviews} reviews (>=5 mixed per product) & wishlist.`,
+  );
 }
 
 main()

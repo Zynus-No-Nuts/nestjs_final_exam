@@ -16,6 +16,7 @@ export function RegisterPage() {
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -56,6 +57,7 @@ export function RegisterPage() {
         username: username.trim(),
         email: email.trim(),
         password,
+        ...(fullName.trim() ? { fullName: fullName.trim() } : {}),
         ...(phone.trim() ? { phone: phone.trim() } : {}),
       });
       navigate('/');
@@ -70,7 +72,7 @@ export function RegisterPage() {
     <div className="mx-auto max-w-md py-8">
       <div className="rounded-3xl border border-slate-200/90 bg-white p-7 shadow-sm sm:p-9">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-xs">
+          <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500 text-white shadow-xs">
             <UserPlus className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900">Đăng ký tài khoản</h1>
@@ -95,6 +97,7 @@ export function RegisterPage() {
             </label>
             <input
               id="reg-username"
+              name="username"
               type="text"
               required
               minLength={3}
@@ -103,7 +106,27 @@ export function RegisterPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Ví dụ: nguyenvana"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-sky-400 focus:ring-2 focus:ring-sky-400/15 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="reg-fullname"
+              className="mb-1.5 block text-sm font-medium text-slate-700"
+            >
+              Họ và tên <span className="font-normal text-slate-400">(không bắt buộc)</span>
+            </label>
+            <input
+              id="reg-fullname"
+              name="fullName"
+              type="text"
+              maxLength={100}
+              autoComplete="name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Ví dụ: Nguyễn Văn A"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-sky-400 focus:ring-2 focus:ring-sky-400/15 focus:outline-none"
             />
           </div>
 
@@ -119,7 +142,7 @@ export function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="abc@gmail.com"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-sky-400 focus:ring-2 focus:ring-sky-400/15 focus:outline-none"
             />
           </div>
 
@@ -134,7 +157,7 @@ export function RegisterPage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="0901 234 567"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-sky-400 focus:ring-2 focus:ring-sky-400/15 focus:outline-none"
             />
           </div>
 
@@ -163,7 +186,7 @@ export function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
+            className="mt-2 w-full rounded-xl bg-sky-500 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-sky-600 disabled:opacity-60"
           >
             {loading ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
           </button>
@@ -171,7 +194,7 @@ export function RegisterPage() {
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Đã có tài khoản?{' '}
-          <Link to="/login" className="font-semibold text-indigo-600 hover:underline">
+          <Link to="/login" className="font-semibold text-sky-500 hover:underline">
             Đăng nhập ngay
           </Link>
         </p>

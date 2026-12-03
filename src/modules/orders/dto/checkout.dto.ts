@@ -24,4 +24,10 @@ export class CheckoutDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+
+  @ApiPropertyOptional({ example: 'WELCOME10', description: 'Optional voucher / coupon code' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  couponCode?: string;
 }

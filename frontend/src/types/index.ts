@@ -3,6 +3,7 @@ export type Role = 'ADMIN' | 'CUSTOMER';
 export type OrderStatus = 'PENDING' | 'PAID' | 'SHIPPING' | 'DELIVERED' | 'CANCELLED';
 export type PaymentMethod = 'MOCK' | 'VNPAY' | 'MOMO' | 'STRIPE' | 'COD';
 export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
+export type DiscountType = 'PERCENT' | 'FIXED';
 
 export interface ApiEnvelope<T> {
   statusCode: number;
@@ -137,6 +138,8 @@ export interface Order {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   paymentTransactionId?: string | null;
+  couponCode?: string | null;
+  discountAmount?: string;
   totalAmount: string;
   note?: string | null;
   paidAt?: string | null;
@@ -149,4 +152,76 @@ export interface Order {
     fullName: string;
     phone?: string | null;
   };
+}
+
+export interface ReviewItem {
+  id: string;
+  userId: string;
+  productId: string;
+  rating: number;
+  comment: string | null;
+  isVerified: boolean;
+  createdAt: string;
+  user: {
+    id: string;
+    fullName: string;
+    username: string;
+    avatarUrl: string | null;
+  };
+}
+
+export interface ReviewsPayload {
+  summary: {
+    averageRating: number;
+    totalReviews: number;
+    distribution: Record<number, number>;
+  };
+  items: ReviewItem[];
+}
+
+export interface WishlistEntry {
+  id: string;
+  productId: string;
+  createdAt: string;
+  product: Product;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  discountType: DiscountType;
+  discountValue: string;
+  minOrderAmount: string;
+  maxDiscount: string | null;
+  usageLimit: number | null;
+  usedCount: number;
+  expiresAt: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AnalyticsDashboard {
+  periodDays: number;
+  kpis: {
+    totalRevenue: number;
+    totalOrders: number;
+    newCustomers: number;
+    lowStockCount: number;
+    totalProducts: number;
+  };
+  ordersByStatus: Record<OrderStatus, number>;
+  dailyRevenue: Array<{ date: string; revenue: number }>;
+  topProducts: Array<{
+    productId: string;
+    productName: string;
+    unitsSold: number;
+    revenue: number;
+  }>;
+  lowStockProducts: Array<{
+    id: string;
+    name: string;
+    sku: string;
+    stock: number;
+    price: string;
+  }>;
 }

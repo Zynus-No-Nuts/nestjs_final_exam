@@ -19,6 +19,7 @@ import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { CreateAddressDto } from './dto/create-address.dto.js';
 import { UpdateAddressDto } from './dto/update-address.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
+import { UpdateUserStatusDto } from './dto/update-user-status.dto.js';
 import { UsersService } from './users.service.js';
 
 @ApiTags('Users')
@@ -91,5 +92,17 @@ export class UsersController {
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
   ) {
     return this.usersService.findAllUsers(page, limit);
+  }
+
+  @Patch(':id/status')
+  @Roles(Role.ADMIN)
+  @ResponseMessage('User status updated successfully')
+  @ApiOperation({ summary: '[ADMIN] Activate or deactivate a user account' })
+  updateUserStatus(
+    @CurrentUser('id') adminId: string,
+    @Param('id', ParseUUIDPipe) userId: string,
+    @Body() dto: UpdateUserStatusDto,
+  ) {
+    return this.usersService.updateUserStatus(adminId, userId, dto.isActive);
   }
 }

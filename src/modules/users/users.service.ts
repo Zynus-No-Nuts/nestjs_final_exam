@@ -187,4 +187,27 @@ export class UsersService {
       },
     };
   }
+
+  async updateUserStatus(adminId: string, userId: string, isActive: boolean) {
+    if (adminId === userId && !isActive) {
+      throw new BadRequestException('Không thể tự vô hiệu hóa tài khoản quản trị của chính mình');
+    }
+
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('User not found');
+    }
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        isActive,
+        ...(!isActive ? { refreshTokenHash: null } : {}),
+      },
+      select: USER_PROFILE_SELECT,
+    });
+  }
 }

@@ -11,6 +11,7 @@ interface AuthContextValue {
     username: string;
     email: string;
     password: string;
+    fullName?: string;
     phone?: string;
   }) => Promise<User>;
   logout: () => Promise<void>;
@@ -62,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     username: string;
     email: string;
     password: string;
+    fullName?: string;
     phone?: string;
   }) => {
     const res = await apiClient.post<

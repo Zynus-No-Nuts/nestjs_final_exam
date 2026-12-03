@@ -37,10 +37,9 @@ export class ProductsController {
     summary: 'List products with pagination, search, category/price filters, and sorting',
   })
   findAll(@Query() query: QueryProductsDto, @CurrentUser() user?: AuthenticatedUser | null) {
-    const effectiveQuery: QueryProductsDto = {
-      ...query,
+    const effectiveQuery = Object.assign(new QueryProductsDto(), query, {
       includeInactive: user?.role === Role.ADMIN ? query.includeInactive : false,
-    };
+    });
     return this.productsService.findAll(effectiveQuery);
   }
 

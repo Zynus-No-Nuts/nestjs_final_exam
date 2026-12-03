@@ -24,6 +24,13 @@ export class RegisterDto {
   @MaxLength(64, { message: 'Mật khẩu không được vượt quá 64 ký tự' })
   password: string;
 
+  @ApiPropertyOptional({ example: 'Nguyễn Văn A' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(100)
+  fullName?: string;
+
   @ApiPropertyOptional({ example: '0901234567' })
   @IsOptional()
   @IsString()

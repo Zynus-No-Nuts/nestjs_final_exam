@@ -63,14 +63,14 @@ export class AuthService {
     }
 
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS);
-    const generatedDisplayName = `user_${randomBytes(3).toString('hex')}`;
+    const displayName = dto.fullName?.trim() || `user_${randomBytes(3).toString('hex')}`;
 
     const user = await this.prisma.user.create({
       data: {
         username: normalizedUsername,
         email: normalizedEmail,
         password: passwordHash,
-        fullName: generatedDisplayName,
+        fullName: displayName,
         phone: dto.phone?.trim() || null,
         role: Role.CUSTOMER,
         cart: {
@@ -99,10 +99,10 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<AuthResponse> {
-    const normalizedUsername = dto.username.trim().toLowerCase();
-    const user = await this.prisma.user.findUnique({
-      where: { username: normalizedUsername },
-    });
+    const identifier = dto.username.trim().toLowerCase();
+    const user = identifier.includes('@')
+      ? await this.prisma.user.findUnique({ where: { email: identifier } })
+      : await this.prisma.user.findUnique({ where: { username: identifier } });
 
     if (!user) {
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không chính xác');

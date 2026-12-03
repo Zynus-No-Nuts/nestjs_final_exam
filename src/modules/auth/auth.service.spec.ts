@@ -123,7 +123,7 @@ describe('AuthService', () => {
   });
 
   it('rejects old >72-byte refresh token sharing the same prefix after rotation', async () => {
-    const sharedPrefix = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' + 'a'.repeat(60);
+    const sharedPrefix = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${'a'.repeat(60)}`;
     const oldToken = `${sharedPrefix}.old-signature-111`;
     const newToken = `${sharedPrefix}.new-signature-222`;
     const storedHash = await bcrypt.hash(createHash('sha256').update(newToken).digest('hex'), 4);

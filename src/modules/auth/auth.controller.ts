@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator.js';
@@ -15,6 +16,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
+  @Throttle({ default: { limit: process.env.NODE_ENV === 'test' ? 1000 : 15, ttl: 60_000 } })
   @Post('register')
   @ResponseMessage('Registration successful')
   @ApiOperation({ summary: 'Register a new customer account' })
@@ -25,6 +27,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: process.env.NODE_ENV === 'test' ? 1000 : 15, ttl: 60_000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ResponseMessage('Login successful')

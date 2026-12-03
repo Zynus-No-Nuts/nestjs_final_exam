@@ -24,7 +24,7 @@ export class JwtAccessStrategy extends PassportStrategy(Strategy, 'jwt') {
       select: { id: true, email: true, role: true, isActive: true },
     });
 
-    if (!user || !user.isActive) {
+    if (!user?.isActive) {
       throw new UnauthorizedException('User account is inactive or no longer exists');
     }
 

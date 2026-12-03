@@ -14,16 +14,10 @@ export function ProfilePage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (user) {
-      setFullName(user.fullName);
-      setPhone(user.phone ?? '');
-    }
-  }, [user]);
-
   // Password Change
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
   // New Address Form
   const [showAddrForm, setShowAddrForm] = useState(false);
@@ -36,6 +30,22 @@ export function ProfilePage() {
     city: '',
     isDefault: true,
   });
+
+  useEffect(() => {
+    if (user) {
+      setFullName(user.fullName);
+      setPhone(user.phone ?? '');
+      setAddrForm((prev) =>
+        showAddrForm
+          ? prev
+          : {
+              ...prev,
+              recipientName: user.fullName,
+              phone: user.phone ?? '',
+            },
+      );
+    }
+  }, [user, showAddrForm]);
 
   const loadAddresses = useCallback(async () => {
     try {
@@ -83,6 +93,11 @@ export function ProfilePage() {
       return;
     }
 
+    if (newPassword !== confirmNewPassword) {
+      setError('Mật khẩu xác nhận không khớp');
+      return;
+    }
+
     try {
       await apiClient.patch('/users/profile/password', {
         currentPassword,
@@ -90,6 +105,7 @@ export function ProfilePage() {
       });
       setCurrentPassword('');
       setNewPassword('');
+      setConfirmNewPassword('');
       await logout();
     } catch (err) {
       setError(getApiErrorMessage(err, 'Không thể đổi mật khẩu'));
@@ -192,7 +208,7 @@ export function ProfilePage() {
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sky-400 focus:outline-none"
             />
           </div>
           <div>
@@ -202,14 +218,14 @@ export function ProfilePage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="Cập nhật số điện thoại"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sky-400 focus:outline-none"
             />
           </div>
         </div>
 
         <button
           type="submit"
-          className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+          className="rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-600"
         >
           Lưu thông tin
         </button>
@@ -219,13 +235,13 @@ export function ProfilePage() {
       <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6">
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-            <MapPin className="h-4 w-4 text-indigo-600" />
+            <MapPin className="h-4 w-4 text-sky-500" />
             Sổ địa chỉ nhận hàng ({addresses.length})
           </h2>
           <button
             type="button"
             onClick={() => setShowAddrForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-600 hover:bg-sky-100"
           >
             <Plus className="h-4 w-4" /> Thêm địa chỉ mới
           </button>
@@ -234,7 +250,7 @@ export function ProfilePage() {
         {showAddrForm && (
           <form
             onSubmit={handleCreateAddress}
-            className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4"
+            className="space-y-3 rounded-xl border border-sky-100 bg-sky-50/40 p-4"
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <input
@@ -290,7 +306,7 @@ export function ProfilePage() {
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-600"
               >
                 Lưu địa chỉ
               </button>
@@ -356,15 +372,16 @@ export function ProfilePage() {
         className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6"
       >
         <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-          <Lock className="h-4 w-4 text-indigo-600" />
+          <Lock className="h-4 w-4 text-sky-500" />
           Đổi mật khẩu
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <PasswordInput
             id="current-pwd"
             label="Mật khẩu hiện tại"
             required
             minLength={MIN_PASSWORD_LENGTH}
+            autoComplete="current-password"
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             placeholder="Nhập mật khẩu hiện tại"
@@ -374,9 +391,20 @@ export function ProfilePage() {
             label="Mật khẩu mới"
             required
             minLength={MIN_PASSWORD_LENGTH}
+            autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             placeholder="Tối thiểu 5 ký tự"
+          />
+          <PasswordInput
+            id="confirm-new-pwd"
+            label="Xác nhận mật khẩu mới"
+            required
+            minLength={MIN_PASSWORD_LENGTH}
+            autoComplete="new-password"
+            value={confirmNewPassword}
+            onChange={(e) => setConfirmNewPassword(e.target.value)}
+            placeholder="Nhập lại mật khẩu mới"
           />
         </div>
         <button

@@ -159,8 +159,8 @@ export class CategoriesService {
     const visited = new Set<string>();
 
     while (queue.length > 0) {
-      const current = queue.shift()!;
-      if (visited.has(current)) continue;
+      const current = queue.shift();
+      if (!current || visited.has(current)) continue;
       visited.add(current);
       result.push(current);
 
@@ -209,8 +209,9 @@ export class CategoriesService {
 
     const roots: CategoryTreeNode[] = [];
     for (const node of nodes) {
-      if (node.parentId && nodeMap.has(node.parentId)) {
-        nodeMap.get(node.parentId)!.children.push(node);
+      const parent = node.parentId ? nodeMap.get(node.parentId) : undefined;
+      if (parent) {
+        parent.children.push(node);
       } else {
         roots.push(node);
       }

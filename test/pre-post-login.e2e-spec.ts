@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
+import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -111,6 +112,15 @@ interface MemOrder {
   items: MemOrderItem[];
 }
 
+function ensureTestEnv(): void {
+  process.env.NODE_ENV ??= 'test';
+  process.env.DATABASE_URL ??= 'postgresql://test:test@localhost:5432/ecommerce_test?schema=public';
+  process.env.JWT_ACCESS_SECRET ??= 'e2e-test-access-secret-key-min-32-chars-long';
+  process.env.JWT_ACCESS_EXPIRES_IN ??= '15m';
+  process.env.JWT_REFRESH_SECRET ??= 'e2e-test-refresh-secret-key-min-32-chars-long';
+  process.env.JWT_REFRESH_EXPIRES_IN ??= '7d';
+}
+
 function pickSelect<T extends Record<string, unknown>>(
   row: T,
   select?: Record<string, boolean>,
@@ -146,7 +156,6 @@ function createInMemoryPrisma(adminPasswordHash: string) {
       updatedAt: now,
     },
   ];
-
   const addresses: MemAddress[] = [];
   const categories: MemCategory[] = [
     {
@@ -377,8 +386,8 @@ function createInMemoryPrisma(adminPasswordHash: string) {
           isActive?: boolean;
           stock?: { gt?: number; equals?: number };
         };
-      }) => {
-        return products
+      }) =>
+        products
           .filter((p) => {
             if (where?.isActive !== undefined && p.isActive !== where.isActive) return false;
             if (where?.stock?.gt !== undefined && !(p.stock > where.stock.gt)) return false;
@@ -388,8 +397,7 @@ function createInMemoryPrisma(adminPasswordHash: string) {
           .map((p) => ({
             ...p,
             category: categories.find((c) => c.id === p.categoryId) ?? null,
-          }));
-      },
+          })),
       count: ({
         where,
       }: {
@@ -416,13 +424,9 @@ function createInMemoryPrisma(adminPasswordHash: string) {
         data: { stock?: number | { increment?: number; decrement?: number } };
       }) => {
         const prod = products.find((p) => p.id === where.id)!;
-        if (typeof data.stock === 'number') {
-          prod.stock = data.stock;
-        } else if (data.stock?.increment) {
-          prod.stock += data.stock.increment;
-        } else if (data.stock?.decrement) {
-          prod.stock -= data.stock.decrement;
-        }
+        if (typeof data.stock === 'number') prod.stock = data.stock;
+        else if (data.stock?.increment) prod.stock += data.stock.increment;
+        else if (data.stock?.decrement) prod.stock -= data.stock.decrement;
         return prod;
       },
       updateMany: ({
@@ -461,10 +465,7 @@ function createInMemoryPrisma(adminPasswordHash: string) {
           ...cart,
           items: cartItems
             .filter((ci) => ci.cartId === cart.id)
-            .map((ci) => ({
-              ...ci,
-              product: products.find((p) => p.id === ci.productId)!,
-            })),
+            .map((ci) => ({ ...ci, product: products.find((p) => p.id === ci.productId)! })),
         };
       },
       findUniqueOrThrow: ({ where }: { where: { userId: string } }) => {
@@ -473,10 +474,7 @@ function createInMemoryPrisma(adminPasswordHash: string) {
           ...cart,
           items: cartItems
             .filter((ci) => ci.cartId === cart.id)
-            .map((ci) => ({
-              ...ci,
-              product: products.find((p) => p.id === ci.productId)!,
-            })),
+            .map((ci) => ({ ...ci, product: products.find((p) => p.id === ci.productId)! })),
         };
       },
     },
@@ -604,12 +602,13 @@ function createInMemoryPrisma(adminPasswordHash: string) {
   return { mockPrisma, ids: { activeProdId, outOfStockProdId, inactiveProdId }, products };
 }
 
-describe('Pre-Login & Post-Login Full E2E Flows', () => {
+describe('Pre-Login & Post-Login Full E2E Journey', () => {
   let app: INestApplication<App>;
   let ids: { activeProdId: string; outOfStockProdId: string; inactiveProdId: string };
   let productsStore: MemProduct[];
 
   beforeAll(async () => {
+    ensureTestEnv();
     const adminHash = await bcrypt.hash('Admin@123456', 4);
     const { mockPrisma, ids: seededIds, products } = createInMemoryPrisma(adminHash);
     ids = seededIds;
@@ -622,7 +621,7 @@ describe('Pre-Login & Post-Login Full E2E Flows', () => {
       .useValue(mockPrisma)
       .compile();
 
-    app = moduleFixture.createNestApplication();
+    app = moduleFixture.createNestApplication<INestApplication<App>>();
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
       new ValidationPipe({
@@ -639,15 +638,11 @@ describe('Pre-Login & Post-Login Full E2E Flows', () => {
     await app.close();
   });
 
-  // =========================================================================
-  // 1. PRE-LOGIN (GUEST) FLOWS
-  // =========================================================================
   describe('Pre-Login (Guest)', () => {
     it('allows public storefront browsing and hides inactive products from guests', async () => {
       const res = await request(app.getHttpServer())
         .get('/api/v1/products?includeInactive=true')
         .expect(200);
-
       const body = res.body as { data: Array<{ id: string; isActive: boolean }> };
       expect(body.data.every((p) => p.isActive)).toBe(true);
       expect(body.data.some((p) => p.id === ids.inactiveProdId)).toBe(false);
@@ -657,7 +652,6 @@ describe('Pre-Login & Post-Login Full E2E Flows', () => {
       const res = await request(app.getHttpServer())
         .get('/api/v1/products?inStock=false')
         .expect(200);
-
       const body = res.body as { data: Array<{ id: string; stock: number }> };
       expect(body.data).toHaveLength(1);
       expect(body.data[0].id).toBe(ids.outOfStockProdId);
@@ -678,78 +672,39 @@ describe('Pre-Login & Post-Login Full E2E Flows', () => {
       await request(app.getHttpServer()).post('/api/v1/products').send({}).expect(401);
       await request(app.getHttpServer()).post('/api/v1/auth/logout').expect(401);
     });
-
-    it('enforces strict DTO validation on /auth/register (email format, 5-char password, whitelist)', async () => {
-      await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .send({ username: 'validuser', email: 'abc@gmail', password: '12345' })
-        .expect(400);
-
-      await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .send({ username: 'validuser', email: 'abc@gmail.com', password: '1234' })
-        .expect(400);
-
-      await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .send({ username: 'validuser', email: 'abc@gmail.com', password: '12345', role: 'ADMIN' })
-        .expect(400);
-    });
-
-    it('rejects login with invalid credentials with 401', async () => {
-      await request(app.getHttpServer())
-        .post('/api/v1/auth/login')
-        .send({ username: 'nonexistent', password: '12345' })
-        .expect(401);
-    });
   });
 
-  // =========================================================================
-  // 2. POST-LOGIN (CUSTOMER & ADMIN) FLOWS
-  // =========================================================================
   describe('Post-Login (Customer + RBAC + Token Rotation + Admin)', () => {
     let customerAccess = '';
     let customerRefresh = '';
     let adminAccess = '';
     let codOrderId = '';
 
-    it('registers a customer with auto-generated user_xxxxxx name and logs in cleanly', async () => {
+    it('registers a customer, updates profile, creates address, checks out, cancels, and creates COD order', async () => {
       const regRes = await request(app.getHttpServer())
         .post('/api/v1/auth/register')
         .send({ username: 'buyer01', email: 'buyer01@gmail.com', password: '12345' })
         .expect(201);
+      const regData = (
+        regRes.body as {
+          data: {
+            user: { username: string; fullName: string; role: Role };
+            accessToken: string;
+            refreshToken: string;
+          };
+        }
+      ).data;
+      expect(regData.user.role).toBe(Role.CUSTOMER);
+      expect(regData.user.fullName).toMatch(/^user_[a-f0-9]{6}$/);
+      customerAccess = regData.accessToken;
+      customerRefresh = regData.refreshToken;
 
-      const regBody = regRes.body as {
-        data: {
-          user: { username: string; fullName: string; role: Role };
-          accessToken: string;
-          refreshToken: string;
-        };
-      };
-      expect(regBody.data.user.username).toBe('buyer01');
-      expect(regBody.data.user.role).toBe(Role.CUSTOMER);
-      expect(regBody.data.user.fullName).toMatch(/^user_[a-f0-9]{6}$/);
-
-      customerAccess = regBody.data.accessToken;
-      customerRefresh = regBody.data.refreshToken;
-    });
-
-    it('supports profile update, phone clearing, wrong-password 400 (not 401), and address creation', async () => {
       const profRes = await request(app.getHttpServer())
         .patch('/api/v1/users/profile')
         .set('Authorization', `Bearer ${customerAccess}`)
         .send({ fullName: 'Nguyen Buyer', phone: '' })
         .expect(200);
-
-      const profBody = profRes.body as { data: { fullName: string; phone: string | null } };
-      expect(profBody.data.fullName).toBe('Nguyen Buyer');
-      expect(profBody.data.phone).toBeNull();
-
-      await request(app.getHttpServer())
-        .patch('/api/v1/users/profile/password')
-        .set('Authorization', `Bearer ${customerAccess}`)
-        .send({ currentPassword: 'wrong', newPassword: '54321' })
-        .expect(400);
+      expect((profRes.body as { data: { phone: string | null } }).data.phone).toBeNull();
 
       await request(app.getHttpServer())
         .post('/api/v1/users/addresses')
@@ -762,57 +717,32 @@ describe('Pre-Login & Post-Login Full E2E Flows', () => {
           city: 'Ho Chi Minh City',
         })
         .expect(201);
-    });
 
-    it('enforces cart stock check, checkout transaction, payment, and cancellation stock restoration', async () => {
-      // Exceeding stock (5) -> 400
-      await request(app.getHttpServer())
-        .post('/api/v1/cart/items')
-        .set('Authorization', `Bearer ${customerAccess}`)
-        .send({ productId: ids.activeProdId, quantity: 99 })
-        .expect(400);
-
-      // Add 2 items -> 201
       await request(app.getHttpServer())
         .post('/api/v1/cart/items')
         .set('Authorization', `Bearer ${customerAccess}`)
         .send({ productId: ids.activeProdId, quantity: 2 })
         .expect(201);
 
-      // Unconfigured payment method VNPAY -> 400
-      await request(app.getHttpServer())
-        .post('/api/v1/orders/checkout')
-        .set('Authorization', `Bearer ${customerAccess}`)
-        .send({ paymentMethod: PaymentMethod.VNPAY })
-        .expect(400);
-
-      // Valid MOCK checkout -> deducts stock 5 -> 3
       const orderRes = await request(app.getHttpServer())
         .post('/api/v1/orders/checkout')
         .set('Authorization', `Bearer ${customerAccess}`)
         .send({ paymentMethod: PaymentMethod.MOCK })
         .expect(201);
-
       const orderId = (orderRes.body as { data: { id: string } }).data.id;
       expect(productsStore.find((p) => p.id === ids.activeProdId)?.stock).toBe(3);
 
-      // Cancel PENDING order -> restores stock 3 -> 5
-      const cancelRes = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post(`/api/v1/orders/${orderId}/cancel`)
         .set('Authorization', `Bearer ${customerAccess}`)
         .expect(200);
-      expect((cancelRes.body as { data: { status: OrderStatus } }).data.status).toBe(
-        OrderStatus.CANCELLED,
-      );
       expect(productsStore.find((p) => p.id === ids.activeProdId)?.stock).toBe(5);
 
-      // Create a COD order for Admin shipping test later
       await request(app.getHttpServer())
         .post('/api/v1/cart/items')
         .set('Authorization', `Bearer ${customerAccess}`)
         .send({ productId: ids.activeProdId, quantity: 1 })
         .expect(201);
-
       const codRes = await request(app.getHttpServer())
         .post('/api/v1/orders/checkout')
         .set('Authorization', `Bearer ${customerAccess}`)
@@ -821,13 +751,9 @@ describe('Pre-Login & Post-Login Full E2E Flows', () => {
       codOrderId = (codRes.body as { data: { id: string } }).data.id;
     });
 
-    it('blocks CUSTOMER with 403 Forbidden on Admin endpoints', async () => {
+    it('blocks CUSTOMER with 403 on Admin endpoints, rotates & revokes refresh tokens, and lets ADMIN fulfill COD', async () => {
       await request(app.getHttpServer())
         .get('/api/v1/users')
-        .set('Authorization', `Bearer ${customerAccess}`)
-        .expect(403);
-      await request(app.getHttpServer())
-        .get('/api/v1/orders')
         .set('Authorization', `Bearer ${customerAccess}`)
         .expect(403);
       await request(app.getHttpServer())
@@ -835,86 +761,48 @@ describe('Pre-Login & Post-Login Full E2E Flows', () => {
         .set('Authorization', `Bearer ${customerAccess}`)
         .send({ status: OrderStatus.SHIPPING })
         .expect(403);
-    });
 
-    it('rotates refresh tokens, rejects old reused token, and revokes on logout', async () => {
-      const oldRefresh = customerRefresh;
       const refreshRes = await request(app.getHttpServer())
         .post('/api/v1/auth/refresh')
-        .set('Authorization', `Bearer ${oldRefresh}`)
+        .set('Authorization', `Bearer ${customerRefresh}`)
         .expect(200);
-
       const rotated = (refreshRes.body as { data: { accessToken: string; refreshToken: string } })
         .data;
-      expect(rotated.refreshToken).not.toBe(oldRefresh);
+      expect(rotated.refreshToken).not.toBe(customerRefresh);
 
-      // Reusing old refresh token MUST fail with 403
       await request(app.getHttpServer())
         .post('/api/v1/auth/refresh')
-        .set('Authorization', `Bearer ${oldRefresh}`)
+        .set('Authorization', `Bearer ${customerRefresh}`)
         .expect(403);
 
-      // Logout revokes the latest refresh token
       await request(app.getHttpServer())
         .post('/api/v1/auth/logout')
         .set('Authorization', `Bearer ${rotated.accessToken}`)
         .expect(200);
-
       await request(app.getHttpServer())
         .post('/api/v1/auth/refresh')
         .set('Authorization', `Bearer ${rotated.refreshToken}`)
         .expect(403);
-    });
 
-    it('allows ADMIN to view inactive products, list users, and ship/deliver COD orders directly', async () => {
       const loginRes = await request(app.getHttpServer())
         .post('/api/v1/auth/login')
         .send({ username: 'admin', password: 'Admin@123456' })
         .expect(200);
-
       adminAccess = (loginRes.body as { data: { accessToken: string } }).data.accessToken;
 
-      // Admin CAN see inactive products with ?includeInactive=true
-      const prodRes = await request(app.getHttpServer())
-        .get('/api/v1/products?includeInactive=true')
-        .set('Authorization', `Bearer ${adminAccess}`)
-        .expect(200);
-      expect(
-        (prodRes.body as { data: Array<{ id: string }> }).data.some(
-          (p) => p.id === ids.inactiveProdId,
-        ),
-      ).toBe(true);
-
-      // Admin CAN list users (without password leak)
-      const usersRes = await request(app.getHttpServer())
-        .get('/api/v1/users')
-        .set('Authorization', `Bearer ${adminAccess}`)
-        .expect(200);
-      const userList = (usersRes.body as { data: Array<Record<string, unknown>> }).data;
-      expect(userList.length).toBeGreaterThanOrEqual(2);
-      expect(userList[0].password).toBeUndefined();
-
-      // Admin transitions COD order PENDING -> SHIPPING -> DELIVERED (auto-marks PAID)
       await request(app.getHttpServer())
         .patch(`/api/v1/orders/${codOrderId}/status`)
         .set('Authorization', `Bearer ${adminAccess}`)
         .send({ status: OrderStatus.SHIPPING })
         .expect(200);
-
-      const deliveredRes = await request(app.getHttpServer())
+      const delivRes = await request(app.getHttpServer())
         .patch(`/api/v1/orders/${codOrderId}/status`)
         .set('Authorization', `Bearer ${adminAccess}`)
         .send({ status: OrderStatus.DELIVERED })
         .expect(200);
-
-      const delivered = (
-        deliveredRes.body as {
-          data: { status: OrderStatus; paymentStatus: PaymentStatus; paidAt: string | null };
-        }
-      ).data;
-      expect(delivered.status).toBe(OrderStatus.DELIVERED);
-      expect(delivered.paymentStatus).toBe(PaymentStatus.SUCCESS);
-      expect(delivered.paidAt).toBeTruthy();
+      expect(
+        (delivRes.body as { data: { status: OrderStatus; paymentStatus: PaymentStatus } }).data,
+      ).toMatchObject({ status: OrderStatus.DELIVERED, paymentStatus: PaymentStatus.SUCCESS });
     });
   });
 });

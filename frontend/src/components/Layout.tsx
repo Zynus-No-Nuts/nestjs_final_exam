@@ -1,12 +1,53 @@
-import { LogOut, Package, Shield, ShoppingBag, ShoppingCart, User as UserIcon } from 'lucide-react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import {
+  Heart,
+  LogOut,
+  Package,
+  Search,
+  Shield,
+  ShoppingBag,
+  ShoppingCart,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
+import { CartDrawer } from './CartDrawer';
 
 export function Layout() {
   const { user, isAdmin, logout } = useAuth();
   const { cart } = useCart();
+  const { items: wishlistItems } = useWishlist();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [quickQuery, setQuickQuery] = useState(
+    () => new URLSearchParams(location.search).get('search') ?? '',
+  );
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const urlSearch = new URLSearchParams(location.search).get('search') ?? '';
+    setQuickQuery(urlSearch);
+  }, [location.search]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleGlobalSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const q = quickQuery.trim();
+    navigate(q ? `/?search=${encodeURIComponent(q)}` : '/');
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -14,42 +55,78 @@ export function Layout() {
   };
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition ${
+    `inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
       isActive
-        ? 'bg-indigo-50 text-indigo-700'
-        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+        ? 'bg-sky-100/90 text-sky-800'
+        : 'text-slate-600 hover:bg-sky-50 hover:text-sky-800'
     }`;
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50/70">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col bg-[#F8FBFF]">
+      <header className="sticky top-0 z-30 border-b border-sky-100 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link
             to="/"
-            className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-indigo-600 transition hover:opacity-90"
+            className="flex shrink-0 items-center gap-2.5 text-xl font-extrabold tracking-tight text-sky-600 transition hover:opacity-90"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-400 text-white shadow-xs">
               <ShoppingBag className="h-5 w-5" />
             </div>
             <span>ShopNest</span>
           </Link>
 
-          <nav className="flex items-center gap-1.5 sm:gap-2">
+          {/* Global Instant Search (⌘K / Ctrl+K) */}
+          <form
+            onSubmit={handleGlobalSearch}
+            className="hidden max-w-md flex-1 items-center rounded-xl border border-sky-200/80 bg-sky-50/70 px-3 py-1.5 transition focus-within:border-sky-400 focus-within:bg-white md:flex"
+          >
+            <Search className="h-4 w-4 shrink-0 text-sky-500" />
+            <input
+              ref={searchRef}
+              id="global-search"
+              name="search"
+              aria-label="Tìm sản phẩm, thương hiệu"
+              type="text"
+              value={quickQuery}
+              onChange={(e) => setQuickQuery(e.target.value)}
+              placeholder="Tìm sản phẩm, thương hiệu..."
+              className="w-full bg-transparent px-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
+            />
+            <kbd className="shrink-0 whitespace-nowrap rounded-md border border-sky-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-sky-600">
+              Ctrl K
+            </kbd>
+          </form>
+
+          <nav className="flex items-center gap-1 sm:gap-1.5">
             {user ? (
               <>
-                <NavLink to="/orders" className={navLinkClass}>
-                  <Package className="h-4 w-4" />
-                  <span className="hidden sm:inline">Đơn mua</span>
+                <NavLink to="/wishlist" className={navLinkClass} title="Sản phẩm yêu thích">
+                  <Heart className="h-4 w-4" />
+                  <span className="hidden lg:inline">Yêu thích</span>
+                  {wishlistItems.length > 0 && (
+                    <span className="rounded-full bg-sky-100 px-1.5 py-0.5 text-xs font-semibold text-sky-700">
+                      {wishlistItems.length}
+                    </span>
+                  )}
                 </NavLink>
 
-                <NavLink to="/cart" className={navLinkClass}>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-sky-600"
+                >
                   <ShoppingCart className="h-4 w-4" />
                   <span className="hidden sm:inline">Giỏ hàng</span>
                   {(cart?.totalItems ?? 0) > 0 && (
-                    <span className="ml-0.5 rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white">
+                    <span className="rounded-full bg-white/25 px-1.5 py-0.5 text-xs font-bold text-white">
                       {cart?.totalItems}
                     </span>
                   )}
+                </button>
+
+                <NavLink to="/orders" className={navLinkClass}>
+                  <Package className="h-4 w-4" />
+                  <span className="hidden sm:inline">Đơn mua</span>
                 </NavLink>
 
                 {isAdmin && (
@@ -60,18 +137,19 @@ export function Layout() {
                 )}
 
                 <NavLink to="/profile" className={navLinkClass}>
-                  <UserIcon className="h-4 w-4" />
-                  <span className="hidden md:inline max-w-36 truncate">{user.fullName}</span>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-400 text-xs font-bold text-white">
+                    {user.fullName.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="hidden max-w-28 truncate xl:inline">{user.fullName}</span>
                 </NavLink>
 
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
+                  className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
                   title="Đăng xuất"
                 >
                   <LogOut className="h-4 w-4" />
-                  <span className="hidden lg:inline">Đăng xuất</span>
                 </button>
               </>
             ) : (
@@ -81,7 +159,7 @@ export function Layout() {
                 </NavLink>
                 <Link
                   to="/register"
-                  className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                  className="rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-sky-600"
                 >
                   Đăng ký
                 </Link>
@@ -95,10 +173,10 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="mt-12 border-t border-slate-200 bg-white">
+      <footer className="mt-12 border-t border-sky-100 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-sm text-slate-500 sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2 font-semibold text-slate-700">
-            <ShoppingBag className="h-4 w-4 text-indigo-600" />
+          <div className="flex items-center gap-2 font-semibold text-sky-900">
+            <ShoppingBag className="h-4 w-4 text-sky-500" />
             <span>ShopNest</span>
           </div>
           <p className="text-center text-xs sm:text-sm">
@@ -106,6 +184,8 @@ export function Layout() {
           </p>
         </div>
       </footer>
+
+      <CartDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
 }

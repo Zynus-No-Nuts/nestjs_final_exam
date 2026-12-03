@@ -4,7 +4,11 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/client';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
-import { MIN_PASSWORD_LENGTH, validatePassword, validateUsername } from '../utils/validation';
+import {
+  MIN_PASSWORD_LENGTH,
+  validateLoginIdentifier,
+  validatePassword,
+} from '../utils/validation';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -21,7 +25,7 @@ export function LoginPage() {
     e.preventDefault();
     setError('');
 
-    const usernameErr = validateUsername(username);
+    const usernameErr = validateLoginIdentifier(username);
     if (usernameErr) {
       setError(usernameErr);
       return;
@@ -52,7 +56,7 @@ export function LoginPage() {
     <div className="mx-auto max-w-md py-10">
       <div className="rounded-3xl border border-slate-200/90 bg-white p-7 shadow-sm sm:p-9">
         <div className="mb-7 text-center">
-          <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-xs">
+          <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500 text-white shadow-xs">
             <ShoppingBag className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900">Chào mừng trở lại</h1>
@@ -73,7 +77,7 @@ export function LoginPage() {
               htmlFor="login-username"
               className="mb-1.5 block text-sm font-medium text-slate-700"
             >
-              Tên đăng nhập
+              Tên đăng nhập hoặc Email
             </label>
             <input
               id="login-username"
@@ -82,8 +86,8 @@ export function LoginPage() {
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Nhập tên đăng nhập"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none"
+              placeholder="Nhập tên đăng nhập hoặc email"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-sky-400 focus:ring-2 focus:ring-sky-400/15 focus:outline-none"
             />
           </div>
 
@@ -101,7 +105,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
+            className="mt-2 w-full rounded-xl bg-sky-500 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-sky-600 disabled:opacity-60"
           >
             {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>
@@ -109,7 +113,7 @@ export function LoginPage() {
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Bạn mới biết đến ShopNest?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 hover:underline">
+          <Link to="/register" className="font-semibold text-sky-500 hover:underline">
             Đăng ký tài khoản
           </Link>
         </p>

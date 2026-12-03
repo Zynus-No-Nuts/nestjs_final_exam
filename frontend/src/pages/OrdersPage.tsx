@@ -16,7 +16,7 @@ const STATUS_CONFIG: Record<OrderStatus, { label: string; badge: string }> = {
   },
   SHIPPING: {
     label: 'Đang giao hàng',
-    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    badge: 'bg-sky-50 text-sky-600 border-sky-200',
   },
   DELIVERED: {
     label: 'Giao thành công',
@@ -95,7 +95,7 @@ export function OrdersPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as OrderStatus | '')}
-          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 focus:border-sky-400 focus:outline-none"
         >
           <option value="">Tất cả đơn hàng</option>
           <option value="PENDING">Chờ xác nhận</option>
@@ -123,7 +123,7 @@ export function OrdersPage() {
           <p className="mt-3 font-semibold text-slate-800">Bạn chưa có đơn hàng nào</p>
           <Link
             to="/"
-            className="mt-4 inline-block rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+            className="mt-4 inline-block rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-600"
           >
             Mua sắm ngay
           </Link>
@@ -181,9 +181,15 @@ export function OrdersPage() {
                     {order.shippingAddress.district}, {order.shippingAddress.city}
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
+                    {order.couponCode && Number(order.discountAmount ?? 0) > 0 && (
+                      <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                        <span>Mã {order.couponCode}</span>
+                        <span>(-{formatVnd(order.discountAmount ?? 0)})</span>
+                      </div>
+                    )}
                     <div className="mr-2 text-sm text-slate-600">
                       Thành tiền:{' '}
-                      <strong className="text-base text-indigo-600">
+                      <strong className="text-base text-sky-500">
                         {formatVnd(order.totalAmount)}
                       </strong>
                     </div>
@@ -192,7 +198,7 @@ export function OrdersPage() {
                       <button
                         type="button"
                         onClick={() => void handlePay(order.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-600"
                       >
                         <CreditCard className="h-3.5 w-3.5" /> Thanh toán ngay
                       </button>
