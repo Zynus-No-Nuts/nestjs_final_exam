@@ -1225,19 +1225,153 @@ async function main() {
     }
   }
 
-  // 7. Seed Wishlist items for default customer
-  for (const sku of ['SKU-IP16P-256', 'SKU-MBP14-M4P', 'SKU-KEY-Q1PRO', 'SKU-APM-USBC']) {
-    const prod = bySku.get(sku);
-    if (!prod) continue;
-    await prisma.wishlistItem.upsert({
-      where: { userId_productId: { userId: customer.id, productId: prod.id } },
+  // 7. Seed Wishlist items for every customer (varied favourites)
+  const wishlistPlan: Array<{ user: { id: string }; skus: string[] }> = [
+    { user: customer, skus: ['SKU-IP16P-256', 'SKU-MBP14-M4P', 'SKU-KEY-Q1PRO', 'SKU-APM-USBC'] },
+    { user: minhkhoi, skus: ['SKU-ROG-G14', 'SKU-LOGI-MX3S', 'SKU-SONY-XM5'] },
+    { user: thaovy, skus: ['SKU-AWS10-46', 'SKU-APP2-USBC', 'SKU-NIKE-PEG41'] },
+    { user: quochuy, skus: ['SKU-SGS25U-256', 'SKU-MBP14-M4P', 'SKU-AWU2-49'] },
+    { user: lananh, skus: ['SKU-IPAD-M4-256', 'SKU-APP2-USBC', 'SKU-IP16P-256'] },
+    { user: ducmanh, skus: ['SKU-KEY-Q1PRO', 'SKU-LOGI-MX3S', 'SKU-ROG-G14'] },
+  ];
+  let wishlistCount = 0;
+  for (const plan of wishlistPlan) {
+    for (const sku of plan.skus) {
+      const prod = bySku.get(sku);
+      if (!prod) continue;
+      await prisma.wishlistItem.upsert({
+        where: { userId_productId: { userId: plan.user.id, productId: prod.id } },
+        update: {},
+        create: { userId: plan.user.id, productId: prod.id },
+      });
+      wishlistCount++;
+    }
+  }
+
+  // 8. Seed shopping cart items for every customer so the cart tables are never empty
+  const cartPlan: Array<{ user: { id: string }; items: Array<{ sku: string; qty: number }> }> = [
+    {
+      user: customer,
+      items: [
+        { sku: 'SKU-SONY-XM5', qty: 1 },
+        { sku: 'SKU-NIKE-PEG41', qty: 2 },
+        { sku: 'SKU-LOGI-MX3S', qty: 1 },
+      ],
+    },
+    {
+      user: minhkhoi,
+      items: [
+        { sku: 'SKU-KEY-Q1PRO', qty: 1 },
+        { sku: 'SKU-APP2-USBC', qty: 1 },
+      ],
+    },
+    { user: thaovy, items: [{ sku: 'SKU-AWS10-46', qty: 1 }] },
+    {
+      user: quochuy,
+      items: [
+        { sku: 'SKU-IP16P-256', qty: 1 },
+        { sku: 'SKU-SONY-XM5', qty: 1 },
+      ],
+    },
+    {
+      user: lananh,
+      items: [
+        { sku: 'SKU-NIKE-PEG41', qty: 1 },
+        { sku: 'SKU-APM-USBC', qty: 1 },
+      ],
+    },
+    { user: ducmanh, items: [{ sku: 'SKU-LOGI-MX3S', qty: 2 }] },
+  ];
+  let cartItemCount = 0;
+  for (const plan of cartPlan) {
+    const cart = await prisma.cart.upsert({
+      where: { userId: plan.user.id },
       update: {},
-      create: { userId: customer.id, productId: prod.id },
+      create: { userId: plan.user.id },
+    });
+    for (const item of plan.items) {
+      const prod = bySku.get(item.sku);
+      if (!prod) continue;
+      await prisma.cartItem.upsert({
+        where: { cartId_productId: { cartId: cart.id, productId: prod.id } },
+        update: { quantity: item.qty },
+        create: { cartId: cart.id, productId: prod.id, quantity: item.qty },
+      });
+      cartItemCount++;
+    }
+  }
+
+  // 9. Make sure every user has at least one shipping address (admin & self-registered accounts)
+  const usersWithoutAddress = await prisma.user.findMany({
+    where: { addresses: { none: {} } },
+    select: { id: true, fullName: true, phone: true },
+  });
+  for (const u of usersWithoutAddress) {
+    await prisma.address.create({
+      data: {
+        userId: u.id,
+        recipientName: u.fullName,
+        phone: u.phone ?? '0900000000',
+        street: '1 Nguyễn Huệ',
+        ward: 'Phường Bến Nghé',
+        district: 'Quận 1',
+        city: 'TP. Hồ Chí Minh',
+        country: 'Vietnam',
+        postalCode: '700000',
+        isDefault: true,
+      },
     });
   }
 
+  // 9b. Fallback: any remaining customer (e.g. self-registered) also gets a wishlist item and cart item
+  const fallbackProducts = allDbProducts.slice(0, 2);
+  const leftoverCustomers = await prisma.user.findMany({
+    where: { role: Role.CUSTOMER, wishlistItems: { none: {} } },
+    select: { id: true },
+  });
+  for (const u of leftoverCustomers) {
+    const cart = await prisma.cart.upsert({
+      where: { userId: u.id },
+      update: {},
+      create: { userId: u.id },
+    });
+    for (const prod of fallbackProducts) {
+      await prisma.wishlistItem.upsert({
+        where: { userId_productId: { userId: u.id, productId: prod.id } },
+        update: {},
+        create: { userId: u.id, productId: prod.id },
+      });
+    }
+    await prisma.cartItem.upsert({
+      where: { cartId_productId: { cartId: cart.id, productId: fallbackProducts[0].id } },
+      update: {},
+      create: { cartId: cart.id, productId: fallbackProducts[0].id, quantity: 1 },
+    });
+  }
+
+  // 10. Add a second (office) address for a few customers to demo the address book
+  for (const u of [customer, minhkhoi, thaovy]) {
+    const count = await prisma.address.count({ where: { userId: u.id } });
+    if (count < 2) {
+      await prisma.address.create({
+        data: {
+          userId: u.id,
+          recipientName: 'Văn phòng công ty',
+          phone: '0281234567',
+          street: '25 Lê Duẩn',
+          ward: 'Phường Bến Nghé',
+          district: 'Quận 1',
+          city: 'TP. Hồ Chí Minh',
+          country: 'Vietnam',
+          postalCode: '700000',
+          isDefault: false,
+        },
+      });
+    }
+  }
+
   console.log(
-    `Seeded complete dataset: 7 users, 10 categories, ${sampleProducts.length} products, ${sampleCoupons.length} coupons, ${sampleOrders.length} orders, ${totalUpsertedReviews} reviews (>=5 mixed per product) & wishlist.`,
+    `Seeded complete dataset: 7 users, 10 categories, ${sampleProducts.length} products, ${sampleCoupons.length} coupons, ${sampleOrders.length} orders, ${totalUpsertedReviews} reviews (>=5 mixed per product), ${wishlistCount} wishlist items, ${cartItemCount} cart items & addresses for every user.`,
   );
 }
 
