@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type {
@@ -506,19 +507,19 @@ export function AdminPage() {
                 <h2 className="text-sm font-bold text-amber-800">Cảnh báo sản phẩm sắp hết hàng</h2>
                 <div className="mt-3 divide-y divide-amber-100">
                   {analytics.lowStockProducts.map((p) => (
-                    <div key={p.id} className="flex items-center justify-between py-2.5 text-sm">
-                      <div>
-                        <p className="font-semibold text-slate-900">{p.name}</p>
+                    <div key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-slate-900">{p.name}</p>
                         <p className="text-xs text-slate-500">SKU: {p.sku}</p>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
                           Còn {p.stock}
                         </span>
                         <button
                           type="button"
                           onClick={() => void handleAdjustStock(p.id, 10)}
-                          className="rounded-lg bg-sky-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-600"
+                          className="shrink-0 whitespace-nowrap rounded-lg bg-sky-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-600"
                         >
                           +10 kho
                         </button>
@@ -869,16 +870,19 @@ export function AdminPage() {
             <div className="divide-y divide-sky-50">
               {users.map((u) => (
                 <div key={u.id} className="flex items-center justify-between py-3 text-sm">
-                  <div>
-                    <p className="font-bold text-slate-900">
-                      {u.fullName}{' '}
-                      <span className="font-mono text-xs font-normal text-slate-500">
-                        (@{u.username})
-                      </span>
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {u.email} • {u.role}
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <UserAvatar src={u.avatarUrl} name={u.fullName} size="md" />
+                    <div>
+                      <p className="font-bold text-slate-900">
+                        {u.fullName}{' '}
+                        <span className="font-mono text-xs font-normal text-slate-500">
+                          (@{u.username})
+                        </span>
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {u.email} • {u.role}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <span

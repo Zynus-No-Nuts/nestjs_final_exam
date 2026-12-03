@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '../api/client';
 import { ProductImage } from '../components/ProductImage';
+import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
@@ -462,25 +463,32 @@ export function ProductDetailPage() {
                     className="rounded-2xl border border-sky-100 bg-sky-50/30 p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-sky-950">{rev.user.fullName}</span>
-                          {rev.isVerified && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                              <CheckCircle2 className="h-3 w-3" /> Đã mua hàng
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-1 flex items-center gap-2">
-                          <div className="flex text-amber-400">
-                            {Array.from({ length: 5 }).map((_, i) => (
-                              <Star
-                                key={i}
-                                className={`h-3.5 w-3.5 ${i < rev.rating ? 'fill-current' : ''}`}
-                              />
-                            ))}
+                      <div className="flex items-start gap-3">
+                        <UserAvatar
+                          src={rev.user.avatarUrl}
+                          name={rev.user.fullName}
+                          size="md"
+                        />
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-sky-950">{rev.user.fullName}</span>
+                            {rev.isVerified && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                <CheckCircle2 className="h-3 w-3" /> Đã mua hàng
+                              </span>
+                            )}
                           </div>
-                          <span className="text-xs text-slate-400">{formatDate(rev.createdAt)}</span>
+                          <div className="mt-1 flex items-center gap-2">
+                            <div className="flex text-amber-400">
+                              {Array.from({ length: 5 }).map((_, i) => (
+                                <Star
+                                  key={i}
+                                  className={`h-3.5 w-3.5 ${i < rev.rating ? 'fill-current' : ''}`}
+                                />
+                              ))}
+                            </div>
+                            <span className="text-xs text-slate-400">{formatDate(rev.createdAt)}</span>
+                          </div>
                         </div>
                       </div>
                       {(isAdmin || user?.id === rev.userId) && (

@@ -30,12 +30,18 @@ async function main() {
     bcrypt.hash('Customer@123456', saltRounds),
   ]);
 
+  const adminAvatar =
+    'https://api.dicebear.com/9.x/avataaars/svg?seed=ShopNestAdmin&backgroundColor=bae6fd';
+  const customerAvatar =
+    'https://api.dicebear.com/9.x/avataaars/svg?seed=NguyenVanA&backgroundColor=e0f2fe';
+
   // 1. Seed default Admin & sample Customer
   const admin = await prisma.user.upsert({
     where: { email: adminEmail },
     update: {
       username: adminUsername,
       fullName: 'System Administrator',
+      avatarUrl: adminAvatar,
       role: Role.ADMIN,
       isActive: true,
     },
@@ -45,6 +51,7 @@ async function main() {
       password: adminPasswordHash,
       fullName: 'System Administrator',
       phone: '0900000001',
+      avatarUrl: adminAvatar,
       role: Role.ADMIN,
       isActive: true,
     },
@@ -55,6 +62,7 @@ async function main() {
     update: {
       username: 'customer',
       fullName: 'user_c01a9f',
+      avatarUrl: customerAvatar,
       role: Role.CUSTOMER,
       isActive: true,
     },
@@ -64,6 +72,7 @@ async function main() {
       password: customerPasswordHash,
       fullName: 'user_c01a9f',
       phone: '0901234567',
+      avatarUrl: customerAvatar,
       role: Role.CUSTOMER,
       isActive: true,
       addresses: {
@@ -94,6 +103,7 @@ async function main() {
       email: 'minhkhoi@gmail.com',
       fullName: 'Trần Minh Khôi',
       phone: '0903456789',
+      avatarUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=MinhKhoi&backgroundColor=e0f2fe',
       street: '45 Hai Bà Trưng',
       ward: 'Phường Bến Nghé',
       district: 'Quận 1',
@@ -104,6 +114,7 @@ async function main() {
       email: 'thaovy@gmail.com',
       fullName: 'Lê Thảo Vy',
       phone: '0912345678',
+      avatarUrl: 'https://api.dicebear.com/9.x/lorelei/svg?seed=ThaoVy&backgroundColor=e0f2fe',
       street: '88 Nguyễn Trãi',
       ward: 'Phường Thượng Đình',
       district: 'Quận Thanh Xuân',
@@ -114,6 +125,7 @@ async function main() {
       email: 'quochuy@gmail.com',
       fullName: 'Phạm Quốc Huy',
       phone: '0987654321',
+      avatarUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=QuocHuy&backgroundColor=bae6fd',
       street: '120 Bạch Đằng',
       ward: 'Phường Hải Châu 1',
       district: 'Quận Hải Châu',
@@ -124,6 +136,7 @@ async function main() {
       email: 'lananh@gmail.com',
       fullName: 'Nguyễn Lan Anh',
       phone: '0938112233',
+      avatarUrl: 'https://api.dicebear.com/9.x/lorelei/svg?seed=LanAnh&backgroundColor=dbeafe',
       street: '220 Võ Văn Ngân',
       ward: 'Phường Bình Thọ',
       district: 'TP. Thủ Đức',
@@ -134,6 +147,7 @@ async function main() {
       email: 'ducmanh@gmail.com',
       fullName: 'Vũ Đức Mạnh',
       phone: '0977554433',
+      avatarUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=DucManh&backgroundColor=cffafe',
       street: '15 Trần Phú',
       ward: 'Phường Điện Biên',
       district: 'Quận Ba Đình',
@@ -145,13 +159,19 @@ async function main() {
   for (const spec of extraCustomerSpecs) {
     const u = await prisma.user.upsert({
       where: { email: spec.email },
-      update: { fullName: spec.fullName, phone: spec.phone, isActive: true },
+      update: {
+        fullName: spec.fullName,
+        phone: spec.phone,
+        avatarUrl: spec.avatarUrl,
+        isActive: true,
+      },
       create: {
         username: spec.username,
         email: spec.email,
         password: customerPasswordHash,
         fullName: spec.fullName,
         phone: spec.phone,
+        avatarUrl: spec.avatarUrl,
         role: Role.CUSTOMER,
         isActive: true,
         addresses: {

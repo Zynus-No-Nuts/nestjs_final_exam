@@ -2,6 +2,7 @@ import { Lock, MapPin, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { apiClient, getApiErrorMessage } from '../api/client';
 import { PasswordInput } from '../components/PasswordInput';
+import { SAMPLE_AVATARS, UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import type { Address, ApiEnvelope } from '../types';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '../utils/validation';
@@ -10,6 +11,7 @@ export function ProfilePage() {
   const { user, refreshProfile, logout } = useAuth();
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? '');
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -35,6 +37,7 @@ export function ProfilePage() {
     if (user) {
       setFullName(user.fullName);
       setPhone(user.phone ?? '');
+      setAvatarUrl(user.avatarUrl ?? '');
       setAddrForm((prev) =>
         showAddrForm
           ? prev
@@ -68,6 +71,7 @@ export function ProfilePage() {
       await apiClient.patch('/users/profile', {
         fullName,
         phone: phone.trim(),
+        ...(avatarUrl.trim() ? { avatarUrl: avatarUrl.trim() } : {}),
       });
       await refreshProfile();
       setMessage('Đã lưu thông tin tài khoản!');
@@ -181,6 +185,59 @@ export function ProfilePage() {
         className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6"
       >
         <h2 className="font-semibold text-slate-900">Thông tin cá nhân</h2>
+
+        {/* Avatar Preview & Sample Presets */}
+        <div className="space-y-3 rounded-2xl border border-sky-100 bg-sky-50/40 p-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <UserAvatar
+              key={avatarUrl || user?.fullName || 'avatar'}
+              src={avatarUrl.trim() || user?.avatarUrl}
+              name={fullName || user?.fullName || 'User'}
+              size="lg"
+            />
+            <div className="flex-1">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Link ảnh đại diện (URL)
+              </label>
+              <input
+                type="url"
+                value={avatarUrl}
+                onChange={(e) => setAvatarUrl(e.target.value)}
+                placeholder="https://api.dicebear.com/9.x/avataaars/svg?seed=..."
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-sky-400 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-medium text-slate-500">Hoặc chọn nhanh ảnh đại diện mẫu:</p>
+            <div className="flex flex-wrap gap-2">
+              {SAMPLE_AVATARS.map((preset) => {
+                const selected = avatarUrl.trim() === preset.url;
+                return (
+                  <button
+                    key={preset.url}
+                    type="button"
+                    onClick={() => setAvatarUrl(preset.url)}
+                    title={preset.label}
+                    className={`flex items-center gap-1.5 rounded-full border p-1 pr-2.5 text-xs font-medium transition ${
+                      selected
+                        ? 'border-sky-500 bg-sky-100 text-sky-900 ring-2 ring-sky-300/40'
+                        : 'border-sky-100 bg-white text-slate-600 hover:border-sky-300 hover:bg-sky-50'
+                    }`}
+                  >
+                    <img
+                      src={preset.url}
+                      alt={preset.label}
+                      className="h-7 w-7 rounded-full border border-sky-100 bg-sky-50 object-cover"
+                    />
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>

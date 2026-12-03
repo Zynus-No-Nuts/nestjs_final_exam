@@ -64,6 +64,7 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS);
     const displayName = dto.fullName?.trim() || `user_${randomBytes(3).toString('hex')}`;
+    const defaultAvatarUrl = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(normalizedUsername)}&backgroundColor=e0f2fe`;
 
     const user = await this.prisma.user.create({
       data: {
@@ -72,6 +73,7 @@ export class AuthService {
         password: passwordHash,
         fullName: displayName,
         phone: dto.phone?.trim() || null,
+        avatarUrl: defaultAvatarUrl,
         role: Role.CUSTOMER,
         cart: {
           create: {},

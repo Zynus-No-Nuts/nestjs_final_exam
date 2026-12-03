@@ -36,6 +36,7 @@ apiClient.interceptors.request.use((config) => {
 
 interface RetryConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
+  _transientRetry?: boolean;
 }
 
 let isRefreshing = false;
@@ -59,6 +60,19 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const originalRequest = error.config as RetryConfig | undefined;
+
+    // Auto-retry once on idempotent GET transient 5xx (e.g. serverless DB wake-up)
+    const status = error.response?.status;
+    if (
+      originalRequest &&
+      !originalRequest._transientRetry &&
+      originalRequest.method?.toLowerCase() === 'get' &&
+      (status === 500 || status === 502 || status === 503 || status === 504)
+    ) {
+      originalRequest._transientRetry = true;
+      await new Promise((resolve) => window.setTimeout(resolve, 700));
+      return apiClient(originalRequest);
+    }
 
     if (
       error.response?.status === 401 &&
